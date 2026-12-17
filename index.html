@@ -120,8 +120,12 @@ main{display:flex;gap:16px;padding:16px;align-items:flex-start;flex-wrap:wrap}
 .stageHead{display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap}
 .stageHead h3{font-size:17.5px;font-weight:800}
 .readout{font-size:12.2px;color:var(--muted);margin-left:auto}
-.canvasWrap{background:#fff;border:1px solid var(--line2);border-radius:8px;overflow:auto;padding:8px;display:flex;justify-content:center}
-canvas.fig{max-width:100%;height:auto;display:block;cursor:crosshair}
+.canvasWrap{background:#fff;border:1px solid var(--line2);border-radius:8px;overflow:auto;padding:8px;display:flex;justify-content:center;align-items:flex-start}
+canvas.fig{display:block;cursor:crosshair}
+.zoomBar{display:flex;align-items:center;gap:2px;background:var(--surface2);border:1px solid var(--line2);border-radius:9px;padding:2px}
+.zoomBar button{background:none;border:0;border-radius:7px;padding:4px 9px;font-weight:700;font-size:12.6px;color:var(--muted);cursor:pointer}
+.zoomBar button:hover{background:var(--surface);color:var(--ink)}
+.zoomBar .lab{min-width:52px;text-align:center;font-variant-numeric:tabular-nums}
 .exportRow{display:flex;gap:8px;align-items:center;margin-top:11px;flex-wrap:wrap}
 .exportRow .hint{margin-left:auto}
 /* ---------- 색 고르기 ---------- */
@@ -203,7 +207,7 @@ var HITS=[];        /* 그림 안 이름표의 자리 — 끌어 옮길 때 쓴�
 var REC=false;      /* 미리보기를 그릴 때만 자리를 기록한다 */
 var WIDE=true;      /* 넓은 화면이면 피크 비교를 오른쪽 칸에 둔다 */  /* 마지막으로 계산한 자동 세로 범위 */
 
-var S={exp:[],ref:[],anno:[],style:clone(DEFAULT_STYLE),view:"final",uid:1,sv:2,
+var S={exp:[],ref:[],anno:[],style:clone(DEFAULT_STYLE),view:"final",uid:1,sv:2,zoom:0,
   cmp:{expId:"",refId:"",tol:0.1,maxShift:1,prom:10,topPct:50,topMax:7,lines:"ref",stars:false,res:null}};
 
 function clone(o){return JSON.parse(JSON.stringify(o));}
@@ -246,6 +250,7 @@ function load(){
       S.sv=SV;
       S.style=st;
       S.view=(o.view==="exp"||o.view==="ref")?o.view:"final";
+      S.zoom=(typeof o.zoom==="number"&&o.zoom>=0)?o.zoom:0;
     }
   }catch(e){}
 }
@@ -897,15 +902,29 @@ function refPeaksOf(r){
 /* ===================================================================== */
 /* 도면                                                                   */
 /* ===================================================================== */
+function visRefs(){return S.ref.filter(function(r){return r.visible;});}
+
+/* 레퍼런스는 저마다 칸을 하나씩 차지하고 측정 칸 위로 쌓인다 */
 function layout(mode){
   var st=S.style,L=st.marginL,R=st.marginR,T=st.marginT,B=st.marginB;
   var pw=st.width-L-R,ph=st.height-T-B;
   if(pw<40||ph<40) return null;
-  if(mode==="final"){
-    var rh=(ph-st.gap)*st.refRatio,eh=ph-st.gap-rh;
-    return [{key:"ref",x:L,y:T,w:pw,h:rh},{key:"exp",x:L,y:T+rh+st.gap,w:pw,h:eh}];
+  var refs=visRefs(),out=[],i;
+  if(mode==="exp"||(mode==="final"&&!refs.length))
+    return [{key:"exp",pid:"exp",x:L,y:T,w:pw,h:ph}];
+  if(mode==="ref"){
+    var n=Math.max(1,refs.length),hh=ph/n;
+    for(i=0;i<n;i++)
+      out.push({key:"ref",pid:"ref:"+(refs[i]?refs[i].id:"none"),ref:refs[i]||null,x:L,y:T+i*hh,w:pw,h:hh});
+    return out;
   }
-  return [{key:mode,x:L,y:T,w:pw,h:ph}];
+  var rr=st.refRatio;
+  if(rr*refs.length>0.78) rr=0.78/refs.length;
+  var rh=ph*rr;
+  for(i=0;i<refs.length;i++)
+    out.push({key:"ref",pid:"ref:"+refs[i].id,ref:refs[i],x:L,y:T+i*rh,w:pw,h:rh});
+  out.push({key:"exp",pid:"exp",x:L,y:T+refs.length*rh,w:pw,h:ph-refs.length*rh});
+  return out;
 }
 
 function xTicks(){
@@ -976,9 +995,9 @@ function drawFigure(pen,mode,record){
       var top=110,Yr=function(v){return p.y+p.h-v/top*p.h;};
       pen.clip(p.x,p.y,p.w,p.h);
       cmpLines(pen,X,p.y,p.y+p.h);
-      for(var ri=0;ri<S.ref.length;ri++){
-        var r=S.ref[ri];
-        if(!r.visible) continue;
+      var mine=p.ref?[p.ref]:[];
+      for(var ri=0;ri<mine.length;ri++){
+        var r=mine[ri];
         var peaks=refPeaksOf(r);
         for(var j=0;j<peaks.length;j++){
           var xx=X(peaks[j].x);
@@ -994,12 +1013,12 @@ function drawFigure(pen,mode,record){
           pen.text(r.label,rtx,rty,{size:rls,weight:st.labelWeight,color:r.color,family:st.family,anchor:ranc,baseline:"middle"});
           if(record){
             var rtw=pen.measure(r.label,{size:rls,weight:st.labelWeight,family:st.family});
-            HITS.push({kind:"ref",id:r.id,panel:"ref",anc:ranc,
+            HITS.push({kind:"ref",id:r.id,panel:"ref:"+r.id,anc:ranc,
               x:(ranc==="end"?rtx-rtw:rtx),y:rty-rls*0.72,w:rtw,h:rls*1.44,ax:rtx,ay:rty});
           }
         }
       }
-      drawAnno(pen,"ref",X,Yr);
+      drawAnno(pen,"ref",X,Yr,p.ref?p.ref.id:null);
       pen.unclip();
     }
 
@@ -1069,11 +1088,12 @@ function cmpLines(pen,X,yTop,yBot){
   }
 }
 
-function drawAnno(pen,panel,X,Y){
+function drawAnno(pen,panel,X,Y,rid){
   var st=S.style;
   for(var i=0;i<S.anno.length;i++){
     var a=S.anno[i];
     if(a.panel!==panel) continue;
+    if(panel==="ref"&&a.rid&&rid&&a.rid!==rid) continue;
     var x=X(a.x),y=Y(a.y);
     if(a.sym&&a.sym!=="none") drawSymbol(pen,a.sym,x,y,a.size*0.45,a.color);
     if(a.text) pen.text(a.text,x+(a.sym&&a.sym!=="none"?a.size*0.9:0),y,
@@ -1090,7 +1110,9 @@ function renderPreview(){
   if(!CV) return;
   DPR=Math.min(window.devicePixelRatio||1,2)*1.5;
   CV.width=Math.round(st.width*DPR);CV.height=Math.round(st.height*DPR);
-  CV.style.width=st.width+"px";CV.style.height=st.height+"px";
+  CV.style.width=(S.zoom?Math.round(st.width*S.zoom):st.width)+"px";
+  CV.style.height="auto";
+  CV.style.maxWidth=S.zoom?"none":"100%";
   CTX.setTransform(1,0,0,1,0,0);
   CTX.clearRect(0,0,CV.width,CV.height);
   var pen=new CanvasPen(CTX,DPR,st);
@@ -1626,7 +1648,7 @@ function applyMarks(on){
   if(r){
     for(i=0;i<R.refs.length;i++){
       var rp=R.refs[i],top=rp.h*r.height/100;
-      S.anno.push({id:"a"+(S.uid++),panel:"ref",x:rp.x,y:Math.min(top+16,104),sym:"tri-down",text:"",
+      S.anno.push({id:"a"+(S.uid++),panel:"ref",rid:r.id,x:rp.x,y:Math.min(top+16,104),sym:"tri-down",text:"",
         color:hit[rp._i]?"#000000":"#e01b1b",size:10,auto:true});
     }
   }
@@ -1657,9 +1679,15 @@ function rightPane(){
   return '<div class="stage">'+
     '<div class="stageHead">'+
       '<div class="segs">'+seg("final","최종본")+seg("exp","측정만")+seg("ref","레퍼런스만")+'</div>'+
+      '<div class="zoomBar">'+
+        '<button type="button" data-zoom="out" title="축소">\u2212</button>'+
+        '<button type="button" class="lab" data-zoom="reset" title="100%로">'+(S.zoom?Math.round(S.zoom*100)+"%":"맞춤")+'</button>'+
+        '<button type="button" data-zoom="in" title="확대">+</button>'+
+        '<button type="button" data-zoom="fit" title="칸에 맞추기">맞춤</button>'+
+      '</div>'+
       '<div class="readout" id="readout"></div>'+
     '</div>'+
-    '<div class="canvasWrap"><canvas class="fig" id="fig"></canvas></div>'+
+    '<div class="canvasWrap" id="canvasWrap"><canvas class="fig" id="fig"></canvas></div>'+
     '<div class="exportRow">'+
       '<button class="primary" id="btnPng" type="button">PNG 저장</button>'+
       '<select id="pngScale" style="border:1px solid var(--line);border-radius:7px;padding:6px 8px;background:var(--surface)">'+
@@ -1714,7 +1742,7 @@ function stylePanel(){
       fld("위 여백","st-marginT",st.marginT,'data-st="marginT" type="number" step="2" min="2" class="mono"')+
       fld("아래 여백","st-marginB",st.marginB,'data-st="marginB" type="number" step="2" min="10" class="mono"')+
       fld("y축 제목 거리","st-yTitlePad",st.yTitlePad,'data-st="yTitlePad" type="number" step="2" min="0" class="mono"')+
-      fld("레퍼런스 칸 높이 비율","st-refRatio",st.refRatio,'data-st="refRatio" type="number" step="0.01" min="0.05" max="0.6" class="mono"')+
+      fld("레퍼런스 칸 하나의 높이 비율","st-refRatio",st.refRatio,'data-st="refRatio" type="number" step="0.01" min="0.05" max="0.6" class="mono"')+
       selFld("y축 제목 기준","st-yTitleOn",st.yTitleOn,[["exp","측정 칸 가운데"],["all","전체 가운데"]])+
     "</div></fieldset>";
 
@@ -2140,21 +2168,51 @@ function hitLabel(fx,fy){
   return null;
 }
 /* 그림 좌표 → 데이터 좌표 */
-function figToData(panelKey,fx,fy){
+function figToData(pid,fx,fy){
   var st=S.style,panels=layout(S.view),p=null,i;
-  for(i=0;i<panels.length;i++) if(panels[i].key===panelKey) p=panels[i];
+  for(i=0;i<panels.length;i++) if(panels[i].pid===pid) p=panels[i];
+  if(!p) for(i=0;i<panels.length;i++) if(panels[i].key===pid) p=panels[i];
   if(!p) return null;
   var x=st.xmin+(fx-p.x)/p.w*(st.xmax-st.xmin),y;
-  if(panelKey==="exp"){ var yr=expYRange(expSeries()); y=yr[0]+(p.y+p.h-fy)/p.h*(yr[1]-yr[0]); }
+  if(p.key==="exp"){ var yr=expYRange(expSeries()); y=yr[0]+(p.y+p.h-fy)/p.h*(yr[1]-yr[0]); }
   else y=(p.y+p.h-fy)/p.h*110;
   return {x:x,y:y};
 }
 var DRAG=null;
 
+var ZOOMS=[0.4,0.5,0.6,0.75,0.9,1,1.25,1.5,1.75,2,2.5,3,4];
+function setZoom(z){
+  S.zoom=z;
+  var lab=document.querySelector('[data-zoom="reset"]');
+  if(lab) lab.textContent=z?Math.round(z*100)+"%":"맞춤";
+  renderPreview(); save();
+}
+function stepZoom(dir){
+  var cur=S.zoom||1,i,best=ZOOMS.length-1;
+  if(dir>0){ for(i=0;i<ZOOMS.length;i++) if(ZOOMS[i]>cur+1e-6){best=i;break;} }
+  else { best=0; for(i=ZOOMS.length-1;i>=0;i--) if(ZOOMS[i]<cur-1e-6){best=i;break;} }
+  setZoom(ZOOMS[best]);
+}
+
 function bindRight(){
   Array.prototype.forEach.call(document.querySelectorAll("[data-view]"),function(b){
     b.onclick=function(){setView(b.getAttribute("data-view"));};
   });
+  Array.prototype.forEach.call(document.querySelectorAll("[data-zoom]"),function(b){
+    b.onclick=function(){
+      var k=b.getAttribute("data-zoom");
+      if(k==="in") stepZoom(1);
+      else if(k==="out") stepZoom(-1);
+      else if(k==="fit") setZoom(0);
+      else setZoom(1);
+    };
+  });
+  var wrap=$("canvasWrap");
+  if(wrap) wrap.onwheel=function(e){
+    if(!(e.ctrlKey||e.metaKey)) return;
+    e.preventDefault();
+    stepZoom(e.deltaY<0?1:-1);
+  };
   CV.onpointerdown=function(e){
     var q=figPoint(e),h=hitLabel(q.fx,q.fy);
     if(!h) return;
