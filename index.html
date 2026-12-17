@@ -199,6 +199,8 @@ var DEFAULT_STYLE={
 };
 var SV=4;           /* 서식 판 번호 — 올리면 예전에 저장된 설정을 새 기본값으로 바로잡는다 */
 var AUTOY=[0,100];
+var HITS=[];        /* 그림 안 이름표의 자리 — 끌어 옮길 때 쓴다 */
+var REC=false;      /* 미리보기를 그릴 때만 자리를 기록한다 */
 var WIDE=true;      /* 넓은 화면이면 피크 비교를 오른쪽 칸에 둔다 */  /* 마지막으로 계산한 자동 세로 범위 */
 
 var S={exp:[],ref:[],anno:[],style:clone(DEFAULT_STYLE),view:"final",uid:1,sv:2,
@@ -638,9 +640,10 @@ function xTicks(){
   return out;
 }
 
-function drawFigure(pen,mode){
+function drawFigure(pen,mode,record){
   var st=S.style,panels=layout(mode);
   if(!panels) return;
+  if(record) HITS=[];
   pen.rect(0,0,st.width,st.height,{fill:"#ffffff"});
   var series=expSeries(),yr=expYRange(series);
   var bottom=panels[panels.length-1];
@@ -674,15 +677,22 @@ function drawFigure(pen,mode){
           }
         }
       }
-      /* 곡선 이름 */
+      /* 곡선 이름 — 끌어 옮길 수 있는 글상자 */
       for(var li=0;li<series.length;li++){
         var fo=series[li].f;
         if(!fo.label) continue;
+        var ls=(fo.lsize>0)?fo.lsize:st.labelSize;
         var lx=isFinite(fo.labelX)?fo.labelX:(st.xmax-2);
         if(lx<st.xmin||lx>st.xmax) lx=st.xmax-(st.xmax-st.xmin)*0.04;
         var ly=isFinite(fo.labelY)?fo.labelY:(fo.offset+14);
         var anc=(lx>(st.xmin+st.xmax)/2)?"end":"start";
-        pen.text(fo.label,X(lx),Y(ly),{size:st.labelSize,weight:st.labelWeight,color:fo.color,family:st.family,anchor:anc,baseline:"middle"});
+        var tx=X(lx),ty=Y(ly);
+        pen.text(fo.label,tx,ty,{size:ls,weight:st.labelWeight,color:fo.color,family:st.family,anchor:anc,baseline:"middle"});
+        if(record){
+          var tw=pen.measure(fo.label,{size:ls,weight:st.labelWeight,family:st.family});
+          HITS.push({kind:"exp",id:fo.id,panel:"exp",anc:anc,
+            x:(anc==="end"?tx-tw:tx),y:ty-ls*0.72,w:tw,h:ls*1.44,ax:tx,ay:ty});
+        }
       }
       drawAnno(pen,"exp",X,Y);
       pen.unclip();
@@ -699,11 +709,18 @@ function drawFigure(pen,mode){
           pen.line(xx,Yr(0),xx,Yr(peaks[j].h*r.height/100),{color:r.color,lw:r.lw});
         }
         if(r.label){
+          var rls=(r.lsize>0)?r.lsize:st.labelSize;
           var rlx=isFinite(r.labelX)?r.labelX:(st.xmax-2);
           if(rlx<st.xmin||rlx>st.xmax) rlx=st.xmax-(st.xmax-st.xmin)*0.04;
           var rly=isFinite(r.labelY)?r.labelY:95;
           var ranc=(rlx>(st.xmin+st.xmax)/2)?"end":"start";
-          pen.text(r.label,X(rlx),Yr(rly),{size:st.labelSize,weight:st.labelWeight,color:r.color,family:st.family,anchor:ranc,baseline:"middle"});
+          var rtx=X(rlx),rty=Yr(rly);
+          pen.text(r.label,rtx,rty,{size:rls,weight:st.labelWeight,color:r.color,family:st.family,anchor:ranc,baseline:"middle"});
+          if(record){
+            var rtw=pen.measure(r.label,{size:rls,weight:st.labelWeight,family:st.family});
+            HITS.push({kind:"ref",id:r.id,panel:"ref",anc:ranc,
+              x:(ranc==="end"?rtx-rtw:rtx),y:rty-rls*0.72,w:rtw,h:rls*1.44,ax:rtx,ay:rty});
+          }
         }
       }
       drawAnno(pen,"ref",X,Yr);
@@ -801,7 +818,7 @@ function renderPreview(){
   CTX.setTransform(1,0,0,1,0,0);
   CTX.clearRect(0,0,CV.width,CV.height);
   var pen=new CanvasPen(CTX,DPR,st);
-  drawFigure(pen,mode);
+  drawFigure(pen,mode,true);
   var note=$("yAutoNote");
   if(note) note.textContent="지금 세로 자동 범위는 "+Math.round(AUTOY[0])+" ~ "+Math.round(AUTOY[1])+
     " 입니다. y 칸을 비우면 자동, 숫자를 적으면 그 구간만 잘라 확대합니다.";
@@ -923,10 +940,14 @@ function expItem(f,idx){
     '<div class="fbody">'+
       fld("위아래 이동 (offset)","o-"+f.id,f.offset,'data-act="offset" type="number" step="5" class="mono"')+
       fld("세로 배율","s-"+f.id,f.scale,'data-act="scale" type="number" step="0.1" min="0.05" class="mono"')+
+      '<div class="fld" style="grid-column:1/-1"><label for="lb-'+f.id+'">그림 안 이름 <span style="font-weight:500">— 그림에서 끌어 옮기세요. 비우면 사라집니다</span></label>'+
+        '<div class="row" style="gap:6px;flex-wrap:nowrap">'+
+        '<input id="lb-'+f.id+'" data-act="label" value="'+esc(f.label)+'" placeholder="(없음)" style="flex:1;min-width:0;border:1px solid var(--line);background:var(--surface);border-radius:6px;padding:4px 6px;font-size:12.6px">'+
+        '<input id="lz-'+f.id+'" data-act="lsize" type="number" step="1" min="5" class="mono" title="글자 크기" value="'+((f.lsize>0)?f.lsize:S.style.labelSize)+'" style="width:58px;border:1px solid var(--line);background:var(--surface);border-radius:6px;padding:4px 6px;font-size:12.6px">'+
+        '<button class="iconbtn danger" data-act="delLabel" title="이름 지우기">✕</button></div></div>'+
       (f.open?
         fld("선 굵기","lw-"+f.id,f.lw,'data-act="lw" type="number" step="0.1" min="0.1" class="mono"')+
         selFld("세기 정규화","n-"+f.id,f.normalize?"1":"0",[["1","최대 100으로 맞춤"],["0","원래 counts"]])+
-        fld("그림 안 이름","lb-"+f.id,f.label,'data-act="label"')+
         fld("이름 위치 2θ","lx-"+f.id,f.labelX,'data-act="labelX" type="number" step="1" class="mono"')+
         fld("이름 높이","ly-"+f.id,f.labelY,'data-act="labelY" type="number" step="2" class="mono"')+
         selFld("피크 표시 기준","mr-"+f.id,f.markRef||"",refOpts)+
@@ -973,7 +994,11 @@ function refItem(r){
       '<button class="iconbtn danger" data-act="del">✕</button>'+
     '</div>'+
     '<div class="fbody">'+
-      fld("그림 안 이름","rl-"+r.id,r.label,'data-act="label"')+
+      '<div class="fld" style="grid-column:1/-1"><label for="rl-'+r.id+'">그림 안 이름 <span style="font-weight:500">— 그림에서 끌어 옮기세요</span></label>'+
+        '<div class="row" style="gap:6px;flex-wrap:nowrap">'+
+        '<input id="rl-'+r.id+'" data-act="label" value="'+esc(r.label)+'" placeholder="(없음)" style="flex:1;min-width:0;border:1px solid var(--line);background:var(--surface);border-radius:6px;padding:4px 6px;font-size:12.6px">'+
+        '<input id="rz-'+r.id+'" data-act="lsize" type="number" step="1" min="5" class="mono" title="글자 크기" value="'+((r.lsize>0)?r.lsize:S.style.labelSize)+'" style="width:58px;border:1px solid var(--line);background:var(--surface);border-radius:6px;padding:4px 6px;font-size:12.6px">'+
+        '<button class="iconbtn danger" data-act="delLabel" title="이름 지우기">✕</button></div></div>'+
       fld("막대 높이 %","rh-"+r.id,r.height,'data-act="height" type="number" step="5" min="5" max="100" class="mono"')+
       (r.open?
         selFld("x 열","rx-"+r.id,r.cx,cols)+
@@ -1573,6 +1598,7 @@ function bindSide(){
       else if(a==="more"){f.open=!f.open;render();}
       else if(a==="color"){openPalette(b,f.color,function(c){f.color=c;render();});}
       else if(a==="markColorPick"){openPalette(b,f.markColor,function(c){f.markColor=c;render();});}
+      else if(a==="delLabel"){f.label="";render();}
       else if(a==="clearCorr"){f.corr={type:"none",v:0};f._cpts=null;f._csig="";render();}
     });
     el.addEventListener("input",function(e){
@@ -1606,6 +1632,7 @@ function bindSide(){
       else if(a==="down"&&i<S.ref.length-1){S.ref.splice(i+1,0,S.ref.splice(i,1)[0]);render();}
       else if(a==="more"){r.open=!r.open;render();}
       else if(a==="color"){openPalette(b,r.color,function(c){r.color=c;render();});}
+      else if(a==="delLabel"){r.label="";render();}
     });
     el.addEventListener("input",function(e){
       var t=e.target,a=t.getAttribute("data-act"); if(!a) return;
@@ -1788,16 +1815,73 @@ function canvasToData(e){
   }
   return null;
 }
+function figPoint(e){
+  var st=S.style,rect=CV.getBoundingClientRect();
+  return {fx:(e.clientX-rect.left)/rect.width*st.width,
+          fy:(e.clientY-rect.top)/rect.height*st.height};
+}
+function hitLabel(fx,fy){
+  for(var i=HITS.length-1;i>=0;i--){
+    var h=HITS[i];
+    if(fx>=h.x-4&&fx<=h.x+h.w+4&&fy>=h.y-3&&fy<=h.y+h.h+3) return h;
+  }
+  return null;
+}
+/* 그림 좌표 → 데이터 좌표 */
+function figToData(panelKey,fx,fy){
+  var st=S.style,panels=layout(S.view),p=null,i;
+  for(i=0;i<panels.length;i++) if(panels[i].key===panelKey) p=panels[i];
+  if(!p) return null;
+  var x=st.xmin+(fx-p.x)/p.w*(st.xmax-st.xmin),y;
+  if(panelKey==="exp"){ var yr=expYRange(expSeries()); y=yr[0]+(p.y+p.h-fy)/p.h*(yr[1]-yr[0]); }
+  else y=(p.y+p.h-fy)/p.h*110;
+  return {x:x,y:y};
+}
+var DRAG=null;
+
 function bindRight(){
   Array.prototype.forEach.call(document.querySelectorAll("[data-view]"),function(b){
     b.onclick=function(){setView(b.getAttribute("data-view"));};
   });
-  CV.onmousemove=function(e){
-    var d=canvasToData(e),el=$("readout");
-    if(!el) return;
-    el.textContent=d?("2θ "+d.x.toFixed(2)+"°  ·  높이 "+d.y.toFixed(1)):"";
+  CV.onpointerdown=function(e){
+    var q=figPoint(e),h=hitLabel(q.fx,q.fy);
+    if(!h) return;
+    e.preventDefault();
+    DRAG={h:h,dxl:q.fx-h.x,dy:q.fy-h.ay};
+    try{CV.setPointerCapture(e.pointerId);}catch(err){}
+    CV.style.cursor="grabbing";
   };
-  CV.onmouseleave=function(){var el=$("readout");if(el) el.textContent="";};
+  CV.onpointermove=function(e){
+    var q=figPoint(e),el=$("readout");
+    if(DRAG){
+      /* 글상자 왼쪽·오른쪽 가장자리를 함께 보고 기준점을 정한다.
+         그래야 가운데를 지날 때 글자가 폭만큼 튀지 않는다. */
+      var lf=q.fx-DRAG.dxl, yf=q.fy-DRAG.dy;
+      var dL=figToData(DRAG.h.panel,lf,yf), dR=figToData(DRAG.h.panel,lf+DRAG.h.w,yf);
+      if(dL&&dR){
+        var mid=(S.style.xmin+S.style.xmax)/2;
+        var lx=(dR.x>mid)?dR.x:dL.x;
+        var o=(DRAG.h.kind==="exp")?expById(DRAG.h.id):refById(DRAG.h.id);
+        if(o){
+          o.labelX=Math.round(lx*100)/100;
+          o.labelY=Math.round(dL.y*10)/10;
+          renderPreview();
+        }
+        if(el) el.textContent="이름 옮기는 중 — 2θ "+dL.x.toFixed(2)+"°";
+      }
+      return;
+    }
+    CV.style.cursor=hitLabel(q.fx,q.fy)?"grab":"crosshair";
+    var dd=canvasToData(e);
+    if(el) el.textContent=dd?("2θ "+dd.x.toFixed(2)+"°  ·  높이 "+dd.y.toFixed(1)):"";
+  };
+  CV.onpointerup=CV.onpointercancel=function(e){
+    if(!DRAG) return;
+    DRAG=null; CV.style.cursor="crosshair";
+    try{CV.releasePointerCapture(e.pointerId);}catch(err){}
+    render();
+  };
+  CV.onmouseleave=function(){var el=$("readout");if(el&&!DRAG) el.textContent="";};
   $("btnPng").onclick=function(){
     var sc=parseFloat($("pngScale").value)||4;
     var c=exportCanvas(sc);
