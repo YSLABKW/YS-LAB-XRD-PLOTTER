@@ -207,7 +207,7 @@ var HITS=[];        /* 그림 안 이름표의 자리 — 끌어 옮길 때 쓴�
 var REC=false;      /* 미리보기를 그릴 때만 자리를 기록한다 */
 var WIDE=true;      /* 넓은 화면이면 피크 비교를 오른쪽 칸에 둔다 */  /* 마지막으로 계산한 자동 세로 범위 */
 
-var S={exp:[],ref:[],anno:[],style:clone(DEFAULT_STYLE),view:"final",uid:1,sv:2,zoom:0,
+var S={exp:[],ref:[],anno:[],lines:[],sel:null,place:null,style:clone(DEFAULT_STYLE),view:"final",uid:1,sv:2,zoom:0,
   cmp:{expId:"",refId:"",tol:0.1,maxShift:1,prom:10,topPct:50,topMax:7,lines:"ref",stars:false,res:null}};
 
 function clone(o){return JSON.parse(JSON.stringify(o));}
@@ -227,6 +227,7 @@ function load(){
     var o=JSON.parse(t);
     if(o&&o.style){
       S=o; S.exp=o.exp||[]; S.ref=o.ref||[]; S.anno=o.anno||[]; S.uid=o.uid||1;
+      S.lines=o.lines||[]; S.sel=null; S.place=null;
       S.cmp=o.cmp||{expId:"",refId:"",tol:0.1,maxShift:1,prom:10,topPct:50,topMax:7,lines:"ref",stars:false,res:null};
       if(!S.cmp.lines) S.cmp.lines="ref";
       if(!(o.sv>=4)){
@@ -938,6 +939,7 @@ function xTicks(){
 function drawFigure(pen,mode,record){
   var st=S.style,panels=layout(mode);
   if(!panels) return;
+  REC=!!record;
   if(record) HITS=[];
   pen.rect(0,0,st.width,st.height,{fill:"#ffffff"});
   var series=expSeries(),yr=expYRange(series);
@@ -950,7 +952,7 @@ function drawFigure(pen,mode,record){
     if(p.key==="exp"){
       var Y=function(v){return p.y+p.h-(v-yr[0])/((yr[1]-yr[0])||1)*p.h;};
       pen.clip(p.x,p.y,p.w,p.h);
-      cmpLines(pen,X,p.y,p.y+p.h);
+      cmpLines(pen,X,p.y,p.y+p.h,p.pid);
       for(var si=0;si<series.length;si++){
         var sObj=series[si],pts=sObj.pts,dev=[];
         for(var k=0;k<pts.length;k++){
@@ -989,12 +991,12 @@ function drawFigure(pen,mode,record){
             x:(anc==="end"?tx-tw:tx),y:ty-ls*0.72,w:tw,h:ls*1.44,ax:tx,ay:ty});
         }
       }
-      drawAnno(pen,"exp",X,Y);
+      drawAnno(pen,"exp",X,Y,null,p.pid);
       pen.unclip();
     }else{
       var top=110,Yr=function(v){return p.y+p.h-v/top*p.h;};
       pen.clip(p.x,p.y,p.w,p.h);
-      cmpLines(pen,X,p.y,p.y+p.h);
+      cmpLines(pen,X,p.y,p.y+p.h,p.pid);
       var mine=p.ref?[p.ref]:[];
       for(var ri=0;ri<mine.length;ri++){
         var r=mine[ri];
@@ -1018,7 +1020,7 @@ function drawFigure(pen,mode,record){
           }
         }
       }
-      drawAnno(pen,"ref",X,Yr,p.ref?p.ref.id:null);
+      drawAnno(pen,"ref",X,Yr,p.ref?p.ref.id:null,p.pid);
       pen.unclip();
     }
 
@@ -1078,26 +1080,41 @@ function drawFigure(pen,mode,record){
     {size:st.titleSize,weight:st.titleWeight,family:st.family,anchor:"middle",baseline:"alphabetic",rot:-90});
 }
 
-function cmpLines(pen,X,yTop,yBot){
-  var c=S.cmp;
-  if(!c||!c.res||c.lines==="off") return;
-  var sh=(c.lines==="shift")?c.res.best.shift:0,L=c.res.refs,i;
+/* 비교선 — 계산으로 한 번 놓아 준 뒤에는 낱개로 옮기고 지울 수 있다 */
+function buildLines(){
+  S.lines=[];
+  var R=S.cmp.res;
+  if(!R||S.cmp.lines==="off") return;
+  var sh=(S.cmp.lines==="shift")?R.best.shift:0,i;
+  for(i=0;i<R.refs.length;i++)
+    S.lines.push({id:"l"+(S.uid++),x:Math.round((R.refs[i].x+sh)*1000)/1000,auto:true});
+}
+function cmpLines(pen,X,yTop,yBot,pid){
+  if(S.cmp.lines==="off") return;
+  var L=S.lines||[],i;
   for(i=0;i<L.length;i++){
-    var xp=X(L[i].x+sh);
-    pen.line(xp,yTop,xp,yBot,{color:"#e01b1b",lw:0.8,dash:[3,3]});
+    var xp=X(L[i].x);
+    var on=(S.sel&&S.sel.type==="line"&&S.sel.id===L[i].id);
+    pen.line(xp,yTop,xp,yBot,{color:on?"#00205B":"#e01b1b",lw:on?1.8:0.8,dash:[3,3]});
+    if(REC) HITS.push({kind:"line",id:L[i].id,pid:pid,x:xp-5,y:yTop,w:10,h:yBot-yTop,ax:xp,ay:yTop});
   }
 }
 
-function drawAnno(pen,panel,X,Y,rid){
+function drawAnno(pen,panel,X,Y,rid,pid){
   var st=S.style;
   for(var i=0;i<S.anno.length;i++){
     var a=S.anno[i];
     if(a.panel!==panel) continue;
     if(panel==="ref"&&a.rid&&rid&&a.rid!==rid) continue;
-    var x=X(a.x),y=Y(a.y);
-    if(a.sym&&a.sym!=="none") drawSymbol(pen,a.sym,x,y,a.size*0.45,a.color);
+    var x=X(a.x),y=Y(a.y),r=a.size*0.45;
+    var tw=a.text?pen.measure(a.text,{size:a.size,weight:600,family:st.family}):0;
+    var wide=r*2+8+tw+(a.text?a.size*0.9:0);
+    if(S.sel&&S.sel.type==="anno"&&S.sel.id===a.id)
+      pen.rect(x-r-4,y-a.size*0.8,wide,a.size*1.6,{stroke:"#00205B",lw:1.2});
+    if(a.sym&&a.sym!=="none") drawSymbol(pen,a.sym,x,y,r,a.color);
     if(a.text) pen.text(a.text,x+(a.sym&&a.sym!=="none"?a.size*0.9:0),y,
       {size:a.size,weight:600,color:a.color,family:st.family,anchor:"start",baseline:"middle"});
+    if(REC) HITS.push({kind:"anno",id:a.id,pid:pid,x:x-r-4,y:y-a.size*0.8,w:wide,h:a.size*1.6,ax:x,ay:y});
   }
 }
 
@@ -1524,6 +1541,12 @@ function cmpResultHtml(){
        '<option value="shift"'+(S.cmp.lines==="shift"?" selected":"")+'>비교선: 보정한 위치</option>'+
        '<option value="off"'+(S.cmp.lines==="off"?" selected":"")+'>비교선 끄기</option>'+
      '</select></div>'+
+     '<div class="row" style="margin-top:7px">'+
+       '<button class="ghost" id="btnPlaceTri" type="button" style="'+(S.place==="tri"?"border-color:var(--accent);color:var(--accent)":"")+'">\u25BD 넣기</button>'+
+       '<button class="ghost" id="btnPlaceLine" type="button" style="'+(S.place==="line"?"border-color:var(--accent);color:var(--accent)":"")+'">비교선 넣기</button>'+
+       '<button class="ghost" id="btnDelSel" type="button"'+(S.sel?"":" disabled")+'>선택 지우기</button>'+
+     '</div>'+
+     '<div class="hint">그림 위에서 \u25BD 와 비교선을 <b>끌어 옮길 수</b> 있습니다. 눌러 고른 뒤 <b>Delete</b> 키나 ‘선택 지우기’로 지우고, 두 번 누르면 그 자리에 \u25BD 가 새로 놓입니다.</div>'+
      '<div class="legend">'+
        '<span><b style="color:#000">▽</b> 레퍼런스 피크 — 측정에서 찾음</span>'+
        '<span><b style="color:#e01b1b">▽</b> 못 찾음</span>'+
@@ -1639,10 +1662,12 @@ function applyCorr(type){
 
 function applyMarks(on){
   S.anno=S.anno.filter(function(a){return !a.auto;});
+  S.sel=null;
   var R=S.cmp.res;
-  if(!on||!R){render();return;}
+  if(!on||!R){S.lines=[];render();return;}
+  buildLines();
   var r=refById(S.cmp.refId),i;
-  /* ▽ — 추적 중인 레퍼런스 피크의 막대 바로 위 (맞으면 검정, 못 찾으면 빨강) */
+  /* ▽ — 추적 중인 레퍼런스 피크의 막대 위 (맞으면 검정, 못 찾으면 빨강) */
   var hit={};
   for(i=0;i<R.best.pairs.length;i++) hit[R.best.pairs[i].ref._i]=1;
   if(r){
@@ -1652,21 +1677,38 @@ function applyMarks(on){
         color:hit[rp._i]?"#000000":"#e01b1b",size:10,auto:true});
     }
   }
-  /* ★ — 레퍼런스로 설명되지 않는 측정 피크 (기본 꺼짐) */
-  if(!S.cmp.stars){render();return;}
+  /* ▽ — 맞춰진 피크는 측정 곡선 위에도 같은 표시를 올린다 */
   var f=expById(S.cmp.expId),ser=null,all=expSeries();
   for(i=0;i<all.length;i++) if(f&&all[i].f.id===f.id) ser=all[i];
   if(ser){
-    var unk=R.unknown||[];
-    for(var u=0;u<unk.length;u++){
-      i=unk[u];
-      var mx2=R.meas[i].x;
-      if(R.meas[i].promRel<0.5) continue;
-      S.anno.push({id:"a"+(S.uid++),panel:"exp",x:mx2,y:localMax(ser.pts,mx2,0.3)+6,
-        sym:"star",text:"",color:"#1540d6",size:11,auto:true});
+    var done={};
+    for(i=0;i<R.best.pairs.length;i++){
+      var mi=R.best.pairs[i].mi;
+      if(done[mi]) continue;          /* 겹친 반사는 한 번만 */
+      done[mi]=1;
+      var mx=R.best.pairs[i].meas.x;
+      S.anno.push({id:"a"+(S.uid++),panel:"exp",x:mx,y:localMax(ser.pts,mx,0.3)+6,
+        sym:"tri-down",text:"",color:"#000000",size:10,auto:true});
     }
   }
   render();
+}
+
+/* 그림 위에서 기호와 비교선을 더하고 지운다 */
+function addMark(panelKey,pid,x,y){
+  S.anno.push({id:"a"+(S.uid++),panel:panelKey,
+    rid:(panelKey==="ref"&&pid&&pid.indexOf("ref:")===0)?pid.slice(4):null,
+    x:Math.round(x*100)/100,y:Math.round(y*10)/10,
+    sym:"tri-down",text:"",color:"#000000",size:10,auto:false});
+}
+function addLine(x){
+  S.lines.push({id:"l"+(S.uid++),x:Math.round(x*1000)/1000,auto:false});
+}
+function delSelected(){
+  if(!S.sel) return false;
+  if(S.sel.type==="anno") S.anno=S.anno.filter(function(a){return a.id!==S.sel.id;});
+  else if(S.sel.type==="line") S.lines=S.lines.filter(function(l){return l.id!==S.sel.id;});
+  S.sel=null; render(); return true;
 }
 
 /* =====================================================================
@@ -1993,7 +2035,7 @@ function bindSide(){
   });
 
   /* 피크 비교 */
-  var cl=$("cmpLines"); if(cl) cl.onchange=function(){S.cmp.lines=cl.value;renderPreview();save();};
+  var cl=$("cmpLines"); if(cl) cl.onchange=function(){S.cmp.lines=cl.value;buildLines();render();};
   Array.prototype.forEach.call(document.querySelectorAll("[data-cmp]"),function(el){
     el.oninput=function(){
       var v=parseFloat(el.value); if(!isFinite(v)) return;
@@ -2010,7 +2052,12 @@ function bindSide(){
     if(S.cmp.lines==="off") S.cmp.lines="ref";
     applyMarks(true);
   };
-  var bu=$("btnUnmark"); if(bu) bu.onclick=function(){S.cmp.lines="off";applyMarks(false);};
+  var bu=$("btnUnmark"); if(bu) bu.onclick=function(){
+    S.cmp.lines="off"; S.anno=[]; S.lines=[]; S.sel=null; S.place=null; applyMarks(false);
+  };
+  var bt=$("btnPlaceTri"); if(bt) bt.onclick=function(){S.place=(S.place==="tri")?null:"tri";render();};
+  var bl=$("btnPlaceLine"); if(bl) bl.onclick=function(){S.place=(S.place==="line")?null:"line";render();};
+  var bd=$("btnDelSel"); if(bd) bd.onclick=function(){delSelected();};
   Array.prototype.forEach.call(document.querySelectorAll("[data-pick]"),function(b){
     b.onclick=function(){
       var id=b.getAttribute("data-pid");
@@ -2150,7 +2197,7 @@ function canvasToData(e){
       var x=st.xmin+(fx-p.x)/p.w*(st.xmax-st.xmin),y;
       if(p.key==="exp"){var yr=expYRange(expSeries());y=yr[0]+(p.y+p.h-fy)/p.h*(yr[1]-yr[0]);}
       else y=(p.y+p.h-fy)/p.h*110;
-      return {panel:p.key,x:x,y:y};
+      return {panel:p.key,pid:p.pid,x:x,y:y};
     }
   }
   return null;
@@ -2214,16 +2261,52 @@ function bindRight(){
     stepZoom(e.deltaY<0?1:-1);
   };
   CV.onpointerdown=function(e){
-    var q=figPoint(e),h=hitLabel(q.fx,q.fy);
-    if(!h) return;
+    var q=figPoint(e);
+    if(S.place){
+      var d0=canvasToData(e);
+      if(d0){
+        if(S.place==="line") addLine(d0.x);
+        else addMark(d0.panel,d0.pid,d0.x,d0.y);
+      }
+      S.place=null; render(); return;
+    }
+    var h=hitLabel(q.fx,q.fy);
+    if(!h){ if(S.sel){S.sel=null;renderPreview();} return; }
     e.preventDefault();
-    DRAG={h:h,dxl:q.fx-h.x,dy:q.fy-h.ay};
+    DRAG={h:h,dxl:q.fx-h.x,dy:q.fy-h.ay,moved:false};
+    if(h.kind==="anno"||h.kind==="line"){
+      S.sel={type:h.kind,id:h.id};
+      renderPreview();
+    }
     try{CV.setPointerCapture(e.pointerId);}catch(err){}
     CV.style.cursor="grabbing";
+  };
+  CV.ondblclick=function(e){
+    var d=canvasToData(e);
+    if(!d) return;
+    addMark(d.panel,d.pid,d.x,d.y);
+    render();
   };
   CV.onpointermove=function(e){
     var q=figPoint(e),el=$("readout");
     if(DRAG){
+      DRAG.moved=true;
+      if(DRAG.h.kind==="line"){
+        var dl=figToData(DRAG.h.pid,q.fx-DRAG.dxl-5,q.fy);
+        var ln=null,z;
+        for(z=0;z<S.lines.length;z++) if(S.lines[z].id===DRAG.h.id) ln=S.lines[z];
+        if(dl&&ln){ ln.x=Math.round(dl.x*1000)/1000; renderPreview(); }
+        if(el) el.textContent="비교선 — 2θ "+(ln?ln.x.toFixed(3):"–")+"°";
+        return;
+      }
+      if(DRAG.h.kind==="anno"){
+        var da=figToData(DRAG.h.pid,q.fx-DRAG.dxl+DRAG.h.w/2,q.fy-DRAG.dy);
+        var an=null,z2;
+        for(z2=0;z2<S.anno.length;z2++) if(S.anno[z2].id===DRAG.h.id) an=S.anno[z2];
+        if(da&&an){ an.x=Math.round(da.x*100)/100; an.y=Math.round(da.y*10)/10; renderPreview(); }
+        if(el) el.textContent="기호 — 2θ "+(da?da.x.toFixed(2):"–")+"°";
+        return;
+      }
       /* 글상자 왼쪽·오른쪽 가장자리를 함께 보고 기준점을 정한다.
          그래야 가운데를 지날 때 글자가 폭만큼 튀지 않는다. */
       var lf=q.fx-DRAG.dxl, yf=q.fy-DRAG.dy;
@@ -2241,15 +2324,16 @@ function bindRight(){
       }
       return;
     }
-    CV.style.cursor=hitLabel(q.fx,q.fy)?"grab":"crosshair";
+    CV.style.cursor=S.place?"copy":(hitLabel(q.fx,q.fy)?"grab":"crosshair");
     var dd=canvasToData(e);
     if(el) el.textContent=dd?("2θ "+dd.x.toFixed(2)+"°  ·  높이 "+dd.y.toFixed(1)):"";
   };
   CV.onpointerup=CV.onpointercancel=function(e){
     if(!DRAG) return;
+    var moved=DRAG.moved;
     DRAG=null; CV.style.cursor="crosshair";
     try{CV.releasePointerCapture(e.pointerId);}catch(err){}
-    render();
+    if(moved) render(); else renderPreview();
   };
   CV.onmouseleave=function(){var el=$("readout");if(el&&!DRAG) el.textContent="";};
   $("btnPng").onclick=function(){
@@ -2341,7 +2425,14 @@ function bindStyle(){
     },180);
   });
   document.addEventListener("keydown",function(e){
-    if(e.key==="Escape"){var p=$("stylePanel");if(p&&!p.hidden) p.hidden=true;}
+    var tg=e.target&&e.target.tagName;
+    if(tg==="INPUT"||tg==="SELECT"||tg==="TEXTAREA") return;
+    if(e.key==="Escape"){
+      var p=$("stylePanel"); if(p&&!p.hidden) p.hidden=true;
+      if(S.place||S.sel){S.place=null;S.sel=null;render();}
+      return;
+    }
+    if((e.key==="Delete"||e.key==="Backspace")&&S.sel){ e.preventDefault(); delSelected(); }
   });
   render();
 })();
