@@ -323,6 +323,282 @@ function parsePattern(name,text){
   return parseXY(text);
 }
 
+/* =====================================================================
+/* CIF — 결정 구조에서 분말 회절 패턴을 계산한다
+/* 원자산란인자: f(s) = Z - 41.78214·s²·Σ aᵢ exp(-bᵢ s²),  s = sinθ/λ
+/* (International Tables Vol. C 6.1.1.4 꼴, pymatgen과 같은 계수)
+/* ===================================================================== */
+var ASF={"D":[1,0.202,30.868,0.244,8.544,0.082,1.273,0.0,0.0],"H":[1,0.202,30.868,0.244,8.544,0.082,1.273,0.0,0.0],"He":[2,0.091,18.183,0.181,6.212,0.11,1.803,0.036,0.284],"Li":[3,1.611,107.638,1.246,30.48,0.326,4.533,0.099,0.495],"Be":[4,1.25,60.804,1.334,18.591,0.36,3.653,0.106,0.416],"B":[5,0.945,46.444,1.312,14.178,0.419,3.223,0.116,0.377],"C":[6,0.731,36.995,1.195,11.297,0.456,2.814,0.125,0.346],"N":[7,0.572,28.847,1.043,9.054,0.465,2.421,0.131,0.317],"O":[8,0.455,23.78,0.917,7.622,0.472,2.144,0.138,0.296],"F":[9,0.387,20.239,0.811,6.609,0.475,1.931,0.146,0.279],"Ne":[10,0.303,17.64,0.72,5.86,0.475,1.762,0.153,0.266],"Na":[11,2.241,108.004,1.333,24.505,0.907,3.391,0.286,0.435],"Mg":[12,2.268,73.67,1.803,20.175,0.839,3.013,0.289,0.405],"Al":[13,2.276,72.322,2.428,19.773,0.858,3.08,0.317,0.408],"Si":[14,2.129,57.775,2.533,16.476,0.835,2.88,0.322,0.386],"P":[15,1.888,44.876,2.469,13.538,0.805,2.642,0.32,0.361],"S":[16,1.659,36.65,2.386,11.488,0.79,2.469,0.321,0.34],"Cl":[17,1.452,30.935,2.292,9.98,0.787,2.234,0.322,0.323],"Ar":[18,1.274,26.682,2.19,8.813,0.793,2.219,0.326,0.307],"K":[19,3.951,137.075,2.545,22.402,1.98,4.532,0.482,0.434],"Ca":[20,4.47,99.523,2.971,22.696,1.97,4.195,0.482,0.417],"Sc":[21,3.966,88.96,2.917,20.606,1.925,3.856,0.48,0.399],"Ti":[22,3.565,81.982,2.818,19.049,1.893,3.59,0.483,0.386],"V":[23,3.245,76.379,2.698,17.726,1.86,3.363,0.486,0.374],"Cr":[24,2.307,78.405,2.334,15.785,1.823,3.157,0.49,0.364],"Mn":[25,2.747,67.786,2.456,15.674,1.792,3.0,0.498,0.357],"Fe":[26,2.544,64.424,2.343,14.88,1.759,2.854,0.506,0.35],"Co":[27,2.367,61.431,2.236,14.18,1.724,2.725,0.515,0.344],"Ni":[28,2.21,58.727,2.134,13.553,1.689,2.609,0.524,0.339],"Cu":[29,1.579,62.94,1.82,12.453,1.658,2.504,0.532,0.333],"Zn":[30,1.942,54.162,1.95,12.518,1.619,2.416,0.543,0.33],"Ga":[31,2.321,65.602,2.486,15.458,1.688,2.581,0.599,0.351],"Ge":[32,2.447,55.893,2.702,14.393,1.616,2.446,0.601,0.342],"As":[33,2.399,45.718,2.79,12.817,1.529,2.28,0.594,0.328],"Se":[34,2.298,38.83,2.854,11.536,1.456,2.146,0.59,0.316],"Br":[35,2.166,33.899,2.904,10.497,1.395,2.041,0.589,0.307],"Kr":[36,2.034,29.999,2.927,9.598,1.342,1.952,0.589,0.299],"Rb":[37,4.776,140.782,3.859,18.991,2.234,3.701,0.868,0.419],"Sr":[38,5.848,104.972,4.003,19.367,2.342,3.737,0.88,0.414],"Y":[39,4.129,27.548,3.012,5.088,1.179,0.591,0.0,0.0],"Zr":[40,4.105,28.492,3.144,5.277,1.229,0.601,0.0,0.0],"Nb":[41,4.237,27.415,3.105,5.074,1.234,0.593,0.0,0.0],"Mo":[42,3.12,72.464,3.906,14.642,2.361,3.237,0.85,0.366],"Tc":[43,4.318,28.246,3.27,5.148,1.287,0.59,0.0,0.0],"Ru":[44,4.358,27.881,3.298,5.179,1.323,0.594,0.0,0.0],"Rh":[45,4.431,27.911,3.343,5.153,1.345,0.592,0.0,0.0],"Pd":[46,4.436,28.67,3.454,5.269,1.383,0.595,0.0,0.0],"Ag":[47,2.036,61.497,3.272,11.824,2.511,2.846,0.837,0.327],"Cd":[48,2.574,55.675,3.259,11.838,2.547,2.784,0.838,0.322],"In":[49,3.153,66.649,3.557,14.449,2.818,2.976,0.884,0.335],"Sn":[50,3.45,59.104,3.735,14.179,2.118,2.855,0.877,0.327],"Sb":[51,3.564,50.487,3.844,13.316,2.687,2.691,0.864,0.316],"Te":[52,4.785,27.999,3.688,5.083,1.5,0.581,0.0,0.0],"I":[53,3.473,39.441,4.06,11.816,2.522,2.415,0.84,0.298],"Xe":[54,3.366,35.509,4.147,11.117,2.443,2.294,0.829,0.289],"Cs":[55,6.062,155.837,5.986,19.695,3.303,3.335,1.096,0.379],"Ba":[56,7.821,117.657,6.004,18.778,3.28,3.263,1.103,0.376],"La":[57,4.94,28.716,3.968,5.245,1.663,0.594,0.0,0.0],"Ce":[58,5.007,28.283,3.98,5.183,1.678,0.589,0.0,0.0],"Pr":[59,5.085,28.588,4.043,5.143,1.684,0.581,0.0,0.0],"Nd":[60,5.151,28.304,4.075,5.073,1.683,0.571,0.0,0.0],"Pm":[61,5.201,28.079,4.094,5.081,1.719,0.576,0.0,0.0],"Sm":[62,5.255,28.016,4.113,5.037,1.743,0.577,0.0,0.0],"Eu":[63,6.267,100.298,4.844,16.066,3.202,2.98,1.2,0.367],"Gd":[64,5.225,29.158,4.314,5.259,1.827,0.586,0.0,0.0],"Tb":[65,5.272,29.046,4.347,5.226,1.844,0.585,0.0,0.0],"Dy":[66,5.332,28.888,4.37,5.198,1.863,0.581,0.0,0.0],"Ho":[67,5.376,28.773,4.403,5.174,1.884,0.582,0.0,0.0],"Er":[68,5.436,28.655,4.437,5.117,1.891,0.577,0.0,0.0],"Tm":[69,5.441,29.149,4.51,5.264,1.956,0.59,0.0,0.0],"Yb":[70,5.529,28.927,4.533,5.144,1.945,0.578,0.0,0.0],"Lu":[71,5.553,28.907,4.58,5.16,1.969,0.577,0.0,0.0],"Hf":[72,5.588,29.001,4.619,5.164,1.997,0.579,0.0,0.0],"Ta":[73,5.659,28.807,4.63,5.114,2.014,0.578,0.0,0.0],"W":[74,5.709,28.782,4.677,5.084,2.019,0.572,0.0,0.0],"Re":[75,5.695,28.968,4.74,5.156,2.064,0.575,0.0,0.0],"Os":[76,5.75,28.933,4.773,5.139,2.079,0.573,0.0,0.0],"Ir":[77,5.754,29.159,4.851,5.152,2.096,0.57,0.0,0.0],"Pt":[78,5.803,29.016,4.87,5.15,2.127,0.572,0.0,0.0],"Au":[79,2.388,42.866,4.226,9.743,2.689,2.264,1.255,0.307],"Hg":[80,2.682,42.822,4.241,9.856,2.755,2.295,1.27,0.307],"Tl":[81,5.932,29.086,4.972,5.126,2.195,0.572,0.0,0.0],"Pb":[82,3.51,52.914,4.552,11.884,3.154,2.571,1.359,0.321],"Bi":[83,3.841,50.261,4.679,11.999,3.192,2.56,1.363,0.318],"Po":[84,6.07,28.075,4.997,4.999,2.232,0.563,0.0,0.0],"At":[85,6.133,28.047,5.031,4.957,2.239,0.558,0.0,0.0],"Rn":[86,4.078,38.406,4.978,11.02,3.096,2.355,1.326,0.299],"Fr":[87,6.201,28.2,5.121,4.954,2.275,0.556,0.0,0.0],"Ra":[88,6.215,28.382,5.17,5.002,2.316,0.562,0.0,0.0],"Ac":[89,6.278,28.323,5.195,4.949,2.321,0.557,0.0,0.0],"Th":[90,6.264,28.651,5.263,5.03,2.367,0.563,0.0,0.0],"Pa":[91,6.306,28.688,5.303,5.026,2.386,0.561,0.0,0.0],"U":[92,6.767,85.951,6.729,15.642,4.014,2.936,1.561,0.335],"Np":[93,6.323,29.142,5.414,5.096,2.453,0.568,0.0,0.0],"Pu":[94,6.415,28.836,5.419,5.022,2.449,0.561,0.0,0.0],"Am":[95,6.378,29.156,5.495,5.102,2.495,0.565,0.0,0.0],"Cm":[96,6.46,28.396,5.469,4.97,2.471,0.554,0.0,0.0],"Bk":[97,6.502,28.375,5.478,4.975,2.51,0.561,0.0,0.0],"Cf":[98,6.548,28.461,5.526,4.965,2.52,0.557,0.0,0.0]};
+
+function cifTokens(line){
+  var out=[],i=0,n=line.length;
+  while(i<n){
+    var ch=line.charAt(i);
+    if(ch===" "||ch==="\t"){i++;continue;}
+    if(ch==="'"||ch==='"'){
+      var q=ch,j=i+1,s="";
+      while(j<n&&line.charAt(j)!==q){s+=line.charAt(j);j++;}
+      out.push(s);i=j+1;continue;
+    }
+    var k=i;
+    while(k<n&&line.charAt(k)!==" "&&line.charAt(k)!=="\t") k++;
+    out.push(line.slice(i,k));i=k;
+  }
+  return out;
+}
+function cifNum(v){
+  if(v==null) return NaN;
+  var t=String(v).replace(/\(.*?\)/g,"").trim();
+  if(t==="."||t==="?"||t==="") return NaN;
+  return parseFloat(t);
+}
+function elemOf(sym,label){
+  var t=String(sym||label||"").replace(/[^A-Za-z]/g,"");
+  if(!t) return "";
+  var two=t.charAt(0).toUpperCase()+t.slice(1,2).toLowerCase();
+  if(ASF[two]) return two;
+  var one=t.charAt(0).toUpperCase();
+  return ASF[one]?one:two;
+}
+
+/* CIF 본문 읽기 — 격자, 대칭 연산, 원자 자리 */
+function parseCif(text){
+  var lines=text.split(/\r?\n/),i=0,data={},loops=[];
+  while(i<lines.length){
+    var raw=lines[i],t=raw.trim();
+    if(!t||t.charAt(0)==="#"){i++;continue;}
+    if(/^loop_/i.test(t)){
+      i++;
+      var tags=[];
+      while(i<lines.length&&/^\s*_/.test(lines[i])){tags.push(lines[i].trim().split(/\s+/)[0].toLowerCase());i++;}
+      var rows=[],buf=[];
+      while(i<lines.length){
+        var ln=lines[i];
+        var s=ln.trim();
+        if(!s){i++;continue;}
+        if(/^(loop_|data_|#)/i.test(s)||/^\s*_/.test(ln)) break;
+        buf=buf.concat(cifTokens(ln));
+        while(buf.length>=tags.length) rows.push(buf.splice(0,tags.length));
+        i++;
+      }
+      loops.push({tags:tags,rows:rows});
+      continue;
+    }
+    if(t.charAt(0)==="_"){
+      var tk=cifTokens(t);
+      var key=tk[0].toLowerCase();
+      if(tk.length>1) data[key]=tk.slice(1).join(" ");
+      else{
+        /* 값이 다음 줄에 오는 경우 */
+        var j=i+1;
+        while(j<lines.length&&!lines[j].trim()) j++;
+        if(j<lines.length&&!/^\s*[_#]/.test(lines[j])&&!/^(loop_|data_)/i.test(lines[j].trim())){
+          data[key]=cifTokens(lines[j].trim()).join(" ");i=j;
+        }
+      }
+      i++;continue;
+    }
+    i++;
+  }
+  function col(loop,name){var k=loop.tags.indexOf(name);return k;}
+
+  var cell={
+    a:cifNum(data["_cell_length_a"]), b:cifNum(data["_cell_length_b"]), c:cifNum(data["_cell_length_c"]),
+    al:cifNum(data["_cell_angle_alpha"]), be:cifNum(data["_cell_angle_beta"]), ga:cifNum(data["_cell_angle_gamma"])
+  };
+  if(!(cell.a>0&&cell.b>0&&cell.c>0)) return {err:"격자 상수를 찾지 못했습니다."};
+  if(!isFinite(cell.al)) cell.al=90;
+  if(!isFinite(cell.be)) cell.be=90;
+  if(!isFinite(cell.ga)) cell.ga=90;
+
+  /* 대칭 연산 */
+  var ops=[],L,k,r;
+  for(L=0;L<loops.length;L++){
+    k=-1;
+    var names=["_space_group_symop_operation_xyz","_symmetry_equiv_pos_as_xyz","_space_group_symop.operation_xyz"];
+    for(var q=0;q<names.length;q++){ var kk=loops[L].tags.indexOf(names[q]); if(kk>=0) k=kk; }
+    if(k<0) continue;
+    for(r=0;r<loops[L].rows.length;r++) ops.push(loops[L].rows[r][k]);
+  }
+  if(!ops.length){
+    var one=data["_space_group_symop_operation_xyz"]||data["_symmetry_equiv_pos_as_xyz"];
+    ops=one?[one]:["x, y, z"];
+  }
+
+  /* 원자 자리 */
+  var sites=[];
+  for(L=0;L<loops.length;L++){
+    var lp=loops[L];
+    var cx=col(lp,"_atom_site_fract_x"),cy=col(lp,"_atom_site_fract_y"),cz=col(lp,"_atom_site_fract_z");
+    if(cx<0||cy<0||cz<0) continue;
+    var cl=col(lp,"_atom_site_label"),cs=col(lp,"_atom_site_type_symbol"),
+        co=col(lp,"_atom_site_occupancy"),cb=col(lp,"_atom_site_b_iso_or_equiv"),
+        cu=col(lp,"_atom_site_u_iso_or_equiv");
+    for(r=0;r<lp.rows.length;r++){
+      var row=lp.rows[r];
+      var el=elemOf(cs>=0?row[cs]:"",cl>=0?row[cl]:"");
+      if(!el) continue;
+      var occ=(co>=0)?cifNum(row[co]):1; if(!isFinite(occ)) occ=1;
+      var B=(cb>=0)?cifNum(row[cb]):NaN;
+      if(!isFinite(B)&&cu>=0){var U=cifNum(row[cu]); if(isFinite(U)) B=8*Math.PI*Math.PI*U;}
+      if(!isFinite(B)) B=0;
+      sites.push({el:el,x:cifNum(row[cx]),y:cifNum(row[cy]),z:cifNum(row[cz]),occ:occ,B:B});
+    }
+  }
+  if(!sites.length) return {err:"원자 자리를 찾지 못했습니다."};
+
+  return {cell:cell,ops:ops,sites:sites,
+    name:(data["_chemical_name_common"]||data["_chemical_formula_sum"]||"").replace(/^['"]|['"]$/g,""),
+    formula:(data["_chemical_formula_sum"]||"").replace(/^['"]|['"]$/g,""),
+    sg:(data["_space_group_name_h-m_alt"]||data["_symmetry_space_group_name_h-m"]||"").replace(/^['"]|['"]$/g,"")};
+}
+
+/* 'x+1/2, -y, z' 한 토막을 행렬 한 줄로 */
+function opPart(p){
+  var row=[0,0,0],t=0;
+  var terms=String(p).replace(/\s+/g,"").toLowerCase().match(/[+-]?[^+-]+/g)||[];
+  for(var i=0;i<terms.length;i++){
+    var term=terms[i],sign=1;
+    if(term.charAt(0)==="-"){sign=-1;term=term.slice(1);}
+    else if(term.charAt(0)==="+") term=term.slice(1);
+    var v=term.search(/[xyz]/);
+    if(v>=0){
+      var letter=term.charAt(v);
+      var num=term.replace(/[xyz*]/g,"");
+      var val=num?fracVal(num):1;
+      row[{x:0,y:1,z:2}[letter]]+=sign*val;
+    }else if(term) t+=sign*fracVal(term);
+  }
+  return {row:row,t:t};
+}
+function fracVal(s){
+  if(s.indexOf("/")>=0){var p=s.split("/");return parseFloat(p[0])/parseFloat(p[1]);}
+  var v=parseFloat(s);return isFinite(v)?v:0;
+}
+
+/* 대칭 연산을 적용해 단위포 안 원자를 모두 만든다 */
+function expandCell(st){
+  var ops=[],i,j;
+  for(i=0;i<st.ops.length;i++){
+    var parts=String(st.ops[i]).split(",");
+    if(parts.length<3) continue;
+    ops.push([opPart(parts[0]),opPart(parts[1]),opPart(parts[2])]);
+  }
+  if(!ops.length) ops=[[{row:[1,0,0],t:0},{row:[0,1,0],t:0},{row:[0,0,1],t:0}]];
+  var atoms=[];
+  for(i=0;i<st.sites.length;i++){
+    var s=st.sites[i],seen=[];
+    for(j=0;j<ops.length;j++){
+      var o=ops[j],p=[0,0,0],d;
+      for(d=0;d<3;d++) p[d]=o[d].row[0]*s.x+o[d].row[1]*s.y+o[d].row[2]*s.z+o[d].t;
+      for(d=0;d<3;d++){p[d]=p[d]-Math.floor(p[d]); if(p[d]>0.999999) p[d]-=1;}
+      var dup=false;
+      for(var q=0;q<seen.length;q++){
+        var e=seen[q],ok=true;
+        for(d=0;d<3;d++){
+          var diff=Math.abs(e[d]-p[d]); if(diff>0.5) diff=1-diff;
+          if(diff>1e-4){ok=false;break;}
+        }
+        if(ok){dup=true;break;}
+      }
+      if(dup) continue;
+      seen.push(p);
+      atoms.push({el:s.el,x:p[0],y:p[1],z:p[2],occ:s.occ,B:s.B});
+    }
+  }
+  return atoms;
+}
+
+/* 역격자 벡터 */
+function reciprocal(c){
+  var d2r=Math.PI/180,al=c.al*d2r,be=c.be*d2r,ga=c.ga*d2r;
+  var ca=Math.cos(al),cb=Math.cos(be),cg=Math.cos(ga),sg=Math.sin(ga);
+  var vfac=Math.sqrt(Math.max(1e-12,1-ca*ca-cb*cb-cg*cg+2*ca*cb*cg));
+  var av=[c.a,0,0],bv=[c.b*cg,c.b*sg,0],cv=[c.c*cb,c.c*(ca-cb*cg)/sg,c.c*vfac/sg];
+  function cross(p,q){return [p[1]*q[2]-p[2]*q[1],p[2]*q[0]-p[0]*q[2],p[0]*q[1]-p[1]*q[0]];}
+  function dot(p,q){return p[0]*q[0]+p[1]*q[1]+p[2]*q[2];}
+  var V=dot(av,cross(bv,cv));
+  var as=cross(bv,cv),bs=cross(cv,av),cs=cross(av,bv),i;
+  for(i=0;i<3;i++){as[i]/=V;bs[i]/=V;cs[i]/=V;}
+  return {as:as,bs:bs,cs:cs,V:V,a:av,b:bv,c:cv};
+}
+
+/* 등가 반사 중 보기 좋은(양수 쪽) 지수를 고른다 */
+function hklBetter(a,b){
+  function sc(v){return (v[0]>=0?1:0)+(v[1]>=0?1:0)+(v[2]>=0?1:0);}
+  if(sc(a)!==sc(b)) return sc(a)>sc(b);
+  if(a[0]!==b[0]) return a[0]>b[0];
+  if(a[1]!==b[1]) return a[1]>b[1];
+  return a[2]>b[2];
+}
+
+/* 분말 패턴 계산 */
+function cifPattern(st,lambda,ttMin,ttMax){
+  var atoms=expandCell(st),rc=reciprocal(st.cell);
+  var dmin=lambda/(2*Math.sin(Math.min(ttMax,179)/2*Math.PI/180));
+  var dmax=(ttMin>0.01)?lambda/(2*Math.sin(ttMin/2*Math.PI/180)):1e9;
+  function len(v){return Math.sqrt(v[0]*v[0]+v[1]*v[1]+v[2]*v[2]);}
+  var hmax=Math.floor(len(rc.a)/dmin+1e-9),
+      kmax=Math.floor(len(rc.b)/dmin+1e-9),
+      lmax=Math.floor(len(rc.c)/dmin+1e-9);
+  var cnt=(2*hmax+1)*(2*kmax+1)*(2*lmax+1);
+  if(cnt>4000000) return {err:"격자가 너무 커서 계산할 반사가 많습니다 ("+cnt.toLocaleString()+"). 2θ 범위를 좁혀 주세요."};
+
+  /* 원소별 계수를 미리 모아 둔다 */
+  var els={},i,miss={};
+  for(i=0;i<atoms.length;i++){
+    var e=atoms[i].el;
+    if(!els[e]){
+      var p=ASF[e];
+      if(!p){miss[e]=1;p=ASF["C"];}
+      els[e]=p;
+    }
+  }
+  var groups={},h,k,l,j;
+  for(h=-hmax;h<=hmax;h++)for(k=-kmax;k<=kmax;k++)for(l=-lmax;l<=lmax;l++){
+    if(!h&&!k&&!l) continue;
+    var gx=h*rc.as[0]+k*rc.bs[0]+l*rc.cs[0],
+        gy=h*rc.as[1]+k*rc.bs[1]+l*rc.cs[1],
+        gz=h*rc.as[2]+k*rc.bs[2]+l*rc.cs[2];
+    var g=Math.sqrt(gx*gx+gy*gy+gz*gz);
+    if(g<1e-9) continue;
+    var d=1/g;
+    if(d<dmin||d>dmax) continue;
+    var sv=lambda/(2*d);
+    if(sv>1) continue;
+    var th=Math.asin(sv),tt=2*th*180/Math.PI;
+    if(tt<ttMin-1e-9||tt>ttMax+1e-9) continue;
+    var s2=(Math.sin(th)/lambda);s2=s2*s2;
+    var fr=0,fi=0;
+    for(j=0;j<atoms.length;j++){
+      var at=atoms[j],cf=els[at.el];
+      var sum=cf[1]*Math.exp(-cf[2]*s2)+cf[3]*Math.exp(-cf[4]*s2)+cf[5]*Math.exp(-cf[6]*s2)+cf[7]*Math.exp(-cf[8]*s2);
+      var f=cf[0]-41.78214*s2*sum;
+      if(at.B) f*=Math.exp(-at.B*s2);
+      var ph=2*Math.PI*(h*at.x+k*at.y+l*at.z);
+      fr+=at.occ*f*Math.cos(ph);
+      fi+=at.occ*f*Math.sin(ph);
+    }
+    var lp=(1+Math.cos(2*th)*Math.cos(2*th))/(Math.sin(th)*Math.sin(th)*Math.cos(th));
+    var inten=(fr*fr+fi*fi)*lp;
+    var key=Math.round(tt*1e5)/1e5;
+    if(groups[key]){
+      groups[key].i+=inten;
+      if(hklBetter([h,k,l],groups[key].hkl)) groups[key].hkl=[h,k,l];
+    }else groups[key]={x:key,i:inten,hkl:[h,k,l],d:d};
+  }
+  var out=[],mx=0,key2;
+  for(key2 in groups){ if(groups[key2].i>mx) mx=groups[key2].i; }
+  if(mx<=0) return {err:"계산된 세기가 0입니다. 원자 자리를 확인해 주세요."};
+  for(key2 in groups){
+    var p2=groups[key2],rel=p2.i/mx*100;
+    if(rel<1e-3) continue;
+    out.push({x:p2.x,i:rel,hkl:p2.hkl,d:p2.d});
+  }
+  out.sort(function(p,q){return p.x-q.x;});
+  return {peaks:out,atoms:atoms.length,missing:Object.keys(miss)};
+}
+
 /* 레퍼런스 시트: 숫자만으로 이루어진 줄을 모아 열 구조를 추정한다 */
 function parseRefRows(text){
   var lines=text.split(/\r?\n/),rows=[];
@@ -971,8 +1247,8 @@ function fmt(v){return (Math.round(v*100)/100).toString();}
 /* ===================================================================== */
 function cardRef(){
   var h='<div class="card"><h3>\u2461 레퍼런스 데이터 <span class="badge">'+S.ref.length+'개</span></h3>'+
-    '<div class="drop" id="dropRef"><b>레퍼런스 시트를 끌어다 놓으세요</b><span>ICSD/PDF 계산 시트 · 2θ와 I 열이 있는 텍스트</span></div>'+
-    '<input type="file" id="fileRef" multiple accept=".txt,.csv,.dat,.prn,.xy" hidden>'+
+    '<div class="drop" id="dropRef"><b>레퍼런스를 끌어다 놓으세요</b><span>ICSD/PDF 계산 시트(2θ·I 열) 또는 <b>.cif</b> 결정 구조 파일</span></div>'+
+    '<input type="file" id="fileRef" multiple accept=".txt,.csv,.dat,.prn,.xy,.cif" hidden>'+
     '<div class="flist">';
   if(!S.ref.length) h+='<div class="empty">아직 올린 레퍼런스가 없습니다.</div>';
   for(var i=0;i<S.ref.length;i++) h+=refItem(S.ref[i]);
@@ -1001,16 +1277,20 @@ function refItem(r){
         '<button class="iconbtn danger" data-act="delLabel" title="이름 지우기">✕</button></div></div>'+
       fld("막대 높이 %","rh-"+r.id,r.height,'data-act="height" type="number" step="5" min="5" max="100" class="mono"')+
       (r.open?
-        selFld("x 열","rx-"+r.id,r.cx,cols)+
-        selFld("세기 열","ri-"+r.id,r.ci,cols)+
-        selFld("x 열의 값","rm-"+r.id,r.mode,[["2theta","2θ (도)"],["d","d 간격 (Å)"]])+
+        (r.kind==="cif"?"":
+          selFld("x 열","rx-"+r.id,r.cx,cols)+
+          selFld("세기 열","ri-"+r.id,r.ci,cols)+
+          selFld("x 열의 값","rm-"+r.id,r.mode,[["2theta","2θ (도)"],["d","d 간격 (Å)"]]))+
         fld("λ (Å)","rw-"+r.id,r.lambda,'data-act="lambda" type="number" step="0.000001" class="mono"')+
         fld("막대 굵기","rlw-"+r.id,r.lw,'data-act="lw" type="number" step="0.1" min="0.1" class="mono"')+
         fld("최소 세기 % 이상만","rmi-"+r.id,r.minI,'data-act="minI" type="number" step="0.5" min="0" class="mono"')+
         fld("이름 위치 2θ","rlx-"+r.id,r.labelX,'data-act="labelX" type="number" step="1" class="mono"')+
         fld("이름 높이","rly-"+r.id,r.labelY,'data-act="labelY" type="number" step="5" class="mono"')
       :"")+
-      '<div class="fmeta">'+r.rows.length.toLocaleString()+"줄 · 보이는 피크 "+refPeaksOf(r).length+"개</div>"+
+      '<div class="fmeta">'+(r.kind==="cif"
+        ? esc((r.cif.formula||r.cif.name||"결정 구조"))+(r.cif.sg?" · "+esc(r.cif.sg):"")+
+          " · a="+(Math.round(r.cif.cell.a*1e4)/1e4)+" Å · 단위포 원자 "+r.natoms+"개 · 계산 피크 "+r.peaks.length+"개 (λ "+r.lambda+" Å)"
+        : r.rows.length.toLocaleString()+"줄")+" · 보이는 피크 "+refPeaksOf(r).length+"개</div>"+
     "</div></div>";
 }
 
@@ -1512,10 +1792,31 @@ function addExpFiles(files){
   });
 }
 
+var CIF_TT=[5,100];   /* CIF에서 계산해 둘 2θ 범위 */
+
 function addRefFiles(files){
   var list=Array.prototype.slice.call(files);
   var jobs=list.map(function(file){
     return readFileText(file).then(function(txt){
+      var isCif=/\.cif$/i.test(file.name)||(txt.indexOf("_atom_site_fract_x")>=0&&txt.indexOf("_cell_length_a")>=0);
+      if(isCif){
+        var st=parseCif(txt);
+        if(st.err){setMsg(file.name+" — "+st.err,true);return null;}
+        var lam=1.540593;
+        var res=cifPattern(st,lam,CIF_TT[0],CIF_TT[1]);
+        if(res.err){setMsg(file.name+" — "+res.err,true);return null;}
+        if(res.missing&&res.missing.length) setMsg("산란인자가 없는 원소 "+res.missing.join(", ")+" — 탄소로 대신 계산했습니다.",true);
+        return {
+          id:"r"+(S.uid++),
+          name:file.name.replace(/\.[^.]+$/,""),
+          label:(st.name||file.name.replace(/\.[^.]+$/,"")),
+          color:"#000000", lw:1.2, height:85, visible:true, open:false, minI:1,
+          kind:"cif", cif:st, natoms:res.atoms, lambda:lam,
+          cx:1, ci:2, mode:"2theta", rows:[],
+          labelX:S.style.xmax-2, labelY:95,
+          peaks:res.peaks
+        };
+      }
       var rows=parseRefRows(txt);
       if(!rows.length){setMsg(file.name+" — 숫자 줄을 찾지 못했습니다.",true);return null;}
       var g=guessRefCols(rows);
@@ -1529,6 +1830,7 @@ function addRefFiles(files){
         labelX:S.style.xmax-2, labelY:95,
         rows:rows, peaks:[]
       };
+      o.kind="sheet";
       o.peaks=buildRefPeaks(rows,o.cx,o.ci,o.mode,o.lambda);
       return o;
     });
@@ -1623,7 +1925,17 @@ function bindSide(){
     var id=el.getAttribute("data-rid"),i=findRef(id);
     if(i<0) return;
     var r=S.ref[i];
-    function rebuild(){r.peaks=buildRefPeaks(r.rows,r.cx,r.ci,r.mode,r.lambda);}
+    function rebuild(){
+      if(r.kind==="cif"){
+        if(!(r.lambda>0.1&&r.lambda<10)) return;
+        var res=cifPattern(r.cif,r.lambda,CIF_TT[0],CIF_TT[1]);
+        if(res.err){setMsg(res.err,true);return;}
+        r.peaks=res.peaks;
+        if(S.cmp.res&&S.cmp.refId===r.id) S.cmp.res=null;
+        return;
+      }
+      r.peaks=buildRefPeaks(r.rows,r.cx,r.ci,r.mode,r.lambda);
+    }
     el.addEventListener("click",function(e){
       var b=e.target.closest("[data-act]"); if(!b||b.tagName!=="BUTTON") return;
       var a=b.getAttribute("data-act");
@@ -1640,7 +1952,7 @@ function bindSide(){
       if(a==="label"){r.label=t.value;renderPreview();save();return;}
       var v=num(t.value,null); if(v===null) return;
       r[a]=v;
-      if(a==="lambda") rebuild();
+      if(a==="lambda"){rebuild();render();return;}
       renderPreview();save();
     });
     el.addEventListener("change",function(e){
