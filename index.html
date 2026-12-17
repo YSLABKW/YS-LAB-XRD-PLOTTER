@@ -1,0 +1,1901 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>YS LAB XRD DATA PLOTTER</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#00205B">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="XRD PLOTTER">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<link rel="icon" href="/icon-192.png">
+<meta name="description" content="YS LAB XRD DATA PLOTTER — XRD 측정 데이터와 레퍼런스 회절 시트를 논문 서식으로 그리고, 레퍼런스 피크와 측정 피크를 맞춰 보는 도구입니다.">
+<style>
+:root{--bg:#eaedf2;--surface:#fff;--surface2:#f5f7fb;--ink:#101828;--muted:#5a6579;--line:#ccd4e2;--line2:#e3e8f0;--accent:#00205B;--accent-soft:#dbe3f2;--warn:#8c2f2f;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#0c1019;--surface:#141a26;--surface2:#1a2230;--ink:#e6eaf2;--muted:#94a0b8;--line:#2a3447;--line2:#222b3a;--accent:#89aef0;--accent-soft:#17233c;--warn:#e38b8b;color-scheme:dark}}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:"IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;font-size:13.5px;line-height:1.5;-webkit-text-size-adjust:100%}
+h1,h2,h3{margin:0;font-weight:650;letter-spacing:-.01em}
+button,input,select,textarea{font:inherit;color:inherit}
+.mono{font-variant-numeric:tabular-nums;font-family:ui-monospace,"SFMono-Regular",Menlo,monospace}
+:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header.top{position:sticky;top:0;z-index:20;background:var(--surface);border-bottom:1px solid var(--line);padding:calc(11px + env(safe-area-inset-top)) 16px 11px}
+main{padding-bottom:calc(16px + env(safe-area-inset-bottom))}
+.topRow{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+.brand{font-size:19px;font-weight:800;letter-spacing:.01em;color:var(--accent)}
+.brand small{font-weight:600;color:var(--muted);font-size:12.5px;margin-left:9px;letter-spacing:0}
+.segs{display:flex;gap:2px;background:var(--surface2);border:1px solid var(--line2);border-radius:9px;padding:2px}
+.segs button{background:none;border:0;border-radius:7px;padding:5px 12px;font-weight:600;font-size:12.6px;color:var(--muted);cursor:pointer}
+.segs button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.tabs button{background:none;border:0;border-bottom:2.5px solid transparent;padding:8px 14px;color:var(--muted);font-weight:600;cursor:pointer;border-radius:6px 6px 0 0}
+.tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent);background:var(--surface2)}
+.tabs button:hover{color:var(--ink)}
+.spacer{flex:1}
+.ghost{background:var(--surface2);border:1px solid var(--line);border-radius:7px;padding:6px 11px;font-weight:600;cursor:pointer}
+.ghost:hover{border-color:var(--accent);color:var(--accent)}
+.primary{background:var(--accent);color:#fff;border:1px solid transparent;border-radius:7px;padding:6px 13px;font-weight:650;cursor:pointer}
+.primary:hover{filter:brightness(1.08)}
+</style>
+<header class="top">
+  <div class="topRow">
+    <div class="brand">YS LAB XRD DATA PLOTTER<small>측정 패턴 · 레퍼런스 · 피크 비교</small></div>
+    <div class="spacer"></div>
+    <button class="ghost" id="btnGoCmp" type="button">피크 비교</button>
+    <button class="ghost" id="btnStyle" type="button">그래프 서식</button>
+    <button class="ghost" id="btnReset" type="button">전체 초기화</button>
+  </div>
+</header>
+
+<style>
+main{display:flex;gap:16px;padding:16px;align-items:flex-start;flex-wrap:wrap}
+#colA{flex:0 0 350px;min-width:0}
+#colB{flex:1 1 520px;min-width:0;display:flex;flex-direction:column;gap:12px}
+#colC{flex:0 0 400px;min-width:0}
+@media (max-width:980px){#colA,#colB,#colC{flex:1 1 100%}}
+#cmp .card,#cmpNarrow .card{margin-top:0}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px}
+.card+.card{margin-top:12px}
+.card h3{font-size:17.5px;font-weight:800;letter-spacing:-.01em;margin-bottom:11px;display:flex;align-items:center;gap:9px;color:var(--ink)}
+.card h3 .badge{font-size:11.5px;font-weight:700;color:var(--accent);background:var(--accent-soft);border:1px solid var(--line2);border-radius:20px;padding:2px 9px;letter-spacing:0}
+.hint{color:var(--muted);font-size:12.3px;line-height:1.45}
+.view[hidden]{display:none}
+#cmpCard{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+#cmpCard.flash{animation:flash 1.2s ease}
+@keyframes flash{0%,100%{box-shadow:0 0 0 3px var(--accent-soft)}40%{box-shadow:0 0 0 7px var(--accent-soft)}}
+</style>
+<main>
+  <div id="colA"><div id="side"></div></div>
+  <div id="colB">
+    <div id="stage"></div>
+    <div id="cmpNarrow"></div>
+  </div>
+  <div id="colC"><div id="cmp"></div></div>
+</main>
+
+<style>
+/* ---------- 파일 올리기 ---------- */
+.drop{border:1.5px dashed var(--line);border-radius:10px;padding:16px;text-align:center;background:var(--surface2);cursor:pointer}
+.drop.over{border-color:var(--accent);background:var(--accent-soft)}
+.drop b{display:block;font-size:13.5px}
+.drop span{color:var(--muted);font-size:12.2px}
+/* ---------- 파일 목록 ---------- */
+.flist{display:flex;flex-direction:column;gap:9px;margin-top:11px}
+.fitem{border:1px solid var(--line);border-radius:10px;background:var(--surface2);overflow:hidden}
+.fitem.off{opacity:.5}
+.fhead{display:flex;align-items:center;gap:8px;padding:8px 9px}
+.fhead input[type=checkbox]{width:16px;height:16px;accent-color:var(--accent);flex:none}
+.swatch{width:20px;height:20px;border-radius:6px;border:1px solid var(--line);padding:0;flex:none;cursor:pointer;background:none}
+.swatch:hover{outline:2px solid var(--accent);outline-offset:1px}
+.fname{flex:1;min-width:0;font-weight:650;font-size:13px;border:0;background:none;padding:2px 4px;border-radius:5px}
+.fname:hover,.fname:focus{background:var(--surface)}
+.iconbtn{border:0;background:none;color:var(--muted);cursor:pointer;padding:3px 5px;border-radius:5px;font-size:13px;line-height:1}
+.iconbtn:hover{background:var(--surface);color:var(--ink)}
+.iconbtn.danger:hover{color:var(--warn)}
+.fbody{display:grid;grid-template-columns:repeat(2,1fr);gap:7px 10px;padding:0 9px 10px}
+.fbody.wide{grid-template-columns:1fr}
+.fld{display:flex;flex-direction:column;gap:2px}
+.fld label{font-size:11.3px;color:var(--muted);font-weight:600}
+.fld input,.fld select{border:1px solid var(--line);background:var(--surface);border-radius:6px;padding:4px 6px;font-size:12.6px;width:100%}
+.fmeta{grid-column:1/-1;font-size:11.4px;color:var(--muted)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.row.end{justify-content:flex-end}
+.chk{display:flex;align-items:center;gap:6px;font-size:12.4px;font-weight:600;color:var(--muted);cursor:pointer}
+.chk input{accent-color:var(--accent);width:15px;height:15px}
+.empty{color:var(--muted);font-size:12.5px;text-align:center;padding:14px 0}
+</style>
+
+<style>
+/* ---------- 미리보기 ---------- */
+.stage{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px}
+.stageHead{display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap}
+.stageHead h3{font-size:17.5px;font-weight:800}
+.readout{font-size:12.2px;color:var(--muted);margin-left:auto}
+.canvasWrap{background:#fff;border:1px solid var(--line2);border-radius:8px;overflow:auto;padding:8px;display:flex;justify-content:center}
+canvas.fig{max-width:100%;height:auto;display:block;cursor:crosshair}
+.exportRow{display:flex;gap:8px;align-items:center;margin-top:11px;flex-wrap:wrap}
+.exportRow .hint{margin-left:auto}
+/* ---------- 색 고르기 ---------- */
+.palette{position:absolute;z-index:60;background:var(--surface);border:1px solid var(--line);border-radius:11px;padding:10px;box-shadow:0 12px 34px rgba(0,0,0,.2);display:grid;grid-template-columns:repeat(6,26px);gap:7px}
+.palette button{width:26px;height:26px;border-radius:7px;border:1px solid var(--line);cursor:pointer;padding:0}
+.palette button.on{outline:2px solid var(--accent);outline-offset:2px}
+.palette .more{grid-column:1/-1;width:auto;height:auto;padding:6px 8px;font-size:12.2px;font-weight:700;background:var(--surface2);color:var(--ink);border-radius:7px}
+.custom{grid-column:1/-1;display:flex;flex-direction:column;gap:7px;border-top:1px solid var(--line2);padding-top:9px;margin-top:2px}
+.custom label{font-size:11.2px;font-weight:700;color:var(--muted);display:flex;justify-content:space-between}
+.custom input[type=range]{appearance:none;-webkit-appearance:none;width:100%;height:14px;margin:0;border-radius:7px;border:1px solid var(--line);cursor:pointer}
+.custom input[type=range].hue{background:linear-gradient(to right,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)}
+.custom input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:#fff;border:2px solid var(--ink);cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,.35)}
+.custom input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:#fff;border:2px solid var(--ink);cursor:pointer}
+.custom .prow{display:flex;gap:7px;align-items:center;flex-wrap:wrap}
+.custom .prev{width:34px;height:30px;border-radius:7px;border:1px solid var(--line);flex:none}
+.custom .hex{flex:1 1 86px;min-width:0;width:86px;border:1px solid var(--line);border-radius:7px;padding:5px 7px;font-size:12.4px;background:var(--surface);
+  font-family:ui-monospace,Menlo,monospace;text-transform:uppercase}
+.custom .ok{flex:0 0 auto;width:auto;height:auto;white-space:nowrap;border:0;background:var(--accent);color:#fff;border-radius:7px;padding:6px 11px;font-weight:700;cursor:pointer;font-size:12.4px}
+/* ---------- 피크 비교 ---------- */
+.pickBox{margin-top:10px;border:1px solid var(--line2);border-radius:10px;padding:9px 10px;background:var(--surface2)}
+.pick{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.pick+.pick{margin-top:7px}
+.pick .lab{font-size:11.6px;font-weight:700;color:var(--muted);min-width:56px}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--surface);border-radius:20px;padding:4px 11px;font-size:12.3px;font-weight:600;cursor:pointer;color:var(--muted)}
+.chip:hover{border-color:var(--accent);color:var(--ink)}
+.chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+.chip i{width:9px;height:9px;border-radius:50%;display:inline-block;border:1px solid rgba(0,0,0,.25)}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12.2px;color:var(--muted);margin-top:8px;align-items:center}
+.legend span{display:inline-flex;align-items:center;gap:5px}
+.sum{background:var(--accent-soft);border:1px solid var(--line2);border-radius:9px;padding:9px 11px;font-size:12.7px;margin-top:10px;line-height:1.55}
+.sum b{font-size:13.6px}
+.cmpScroll{max-height:290px;overflow:auto;margin-top:9px;border:1px solid var(--line2);border-radius:9px}
+table.cmp{width:100%;border-collapse:collapse;font-size:12.1px}
+table.cmp th{text-align:left;color:var(--muted);font-weight:650;padding:5px 7px;position:sticky;top:0;background:var(--surface2);border-bottom:1px solid var(--line)}
+table.cmp td{padding:3px 7px;border-bottom:1px solid var(--line2);font-variant-numeric:tabular-nums}
+table.cmp tr.miss td{color:var(--muted)}
+table.cmp td.ok{color:var(--accent);font-weight:650}
+.subhead{font-size:14px;font-weight:800;color:var(--ink);margin-top:14px}
+/* ---------- 서식 패널 ---------- */
+#stylePanel{position:fixed;inset:0 0 0 auto;width:min(420px,100%);background:var(--surface);border-left:1px solid var(--line);z-index:40;overflow:auto;padding:16px;box-shadow:-14px 0 40px rgba(0,0,0,.14)}
+#stylePanel[hidden]{display:none}
+.sgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px}
+.sgrid .full{grid-column:1/-1}
+fieldset{border:1px solid var(--line2);border-radius:10px;padding:10px 11px 12px;margin:0 0 11px}
+legend{font-size:12px;font-weight:700;color:var(--muted);padding:0 5px}
+</style>
+
+<script>
+"use strict";
+/* ===================================================================== */
+/* 상태                                                                   */
+/* ===================================================================== */
+var PALETTE=["#000000","#00205B","#e01b1b","#17a114","#b015c8","#e07b00","#0098a8","#8a6a3c"];
+var SWATCHES=[
+  /* 무채색 */   "#000000","#3d3d3d","#6b7280","#9aa3b2","#2f4858","#5d6b7a",
+  /* 파랑 */     "#00205B","#003a9b","#1565d8","#4a90e2","#7fb3f0","#1f3a93",
+  /* 청록·초록 */"#00605e","#0098a8","#00a39b","#0f9d58","#17a114","#6abf3a",
+  /* 노랑·갈색 */"#7a4b12","#8a6a3c","#b5651d","#c89a00","#e07b00","#e8590c",
+  /* 빨강·보라 */"#8c0f1a","#c0141b","#e01b1b","#e0407f","#b015c8","#6f2dbd"];
+var SKEY="xrd-plotter-v1";
+
+var DEFAULT_STYLE={
+  family:"Arial, Helvetica, sans-serif",
+  titleSize:20, titleWeight:700,
+  tickSize:17, tickWeight:400,
+  labelSize:16, labelWeight:700,          /* 그래프 안 곡선 이름 */
+  axisLW:1.6, tickLW:1.6, tickMajor:7, tickMinor:4, tickDir:"out",
+  mirrorTop:false, box:true,
+  xmin:10, xmax:80, xMajor:10, xMinorStep:2,
+  xTitle:"2θ (degree)", yTitle:"Intensity (a.u.)",
+  width:660, height:580, marginL:66, marginR:18, marginT:14, marginB:62, yTitlePad:40,
+  dataLW:1.0, refLW:1.2,
+  refRatio:0.19, gap:0, yTitleOn:"exp",
+  yMin:null, yMax:null
+};
+var SV=4;           /* 서식 판 번호 — 올리면 예전에 저장된 설정을 새 기본값으로 바로잡는다 */
+var AUTOY=[0,100];
+var WIDE=true;      /* 넓은 화면이면 피크 비교를 오른쪽 칸에 둔다 */  /* 마지막으로 계산한 자동 세로 범위 */
+
+var S={exp:[],ref:[],anno:[],style:clone(DEFAULT_STYLE),view:"final",uid:1,sv:2,
+  cmp:{expId:"",refId:"",tol:0.1,maxShift:1,prom:10,topPct:50,topMax:7,lines:"ref",stars:false,res:null}};
+
+function clone(o){return JSON.parse(JSON.stringify(o));}
+function $(id){return document.getElementById(id);}
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+function num(v,d){var n=parseFloat(v);return isFinite(n)?n:d;}
+
+function save(){
+  try{
+    var t=JSON.stringify(S,function(k,v){return (k==="_cpts"||k==="_csig")?undefined:v;});
+    if(t.length<4.5e6) localStorage.setItem(SKEY,t);
+  }catch(e){}
+}
+function load(){
+  try{
+    var t=localStorage.getItem(SKEY); if(!t) return;
+    var o=JSON.parse(t);
+    if(o&&o.style){
+      S=o; S.exp=o.exp||[]; S.ref=o.ref||[]; S.anno=o.anno||[]; S.uid=o.uid||1;
+      S.cmp=o.cmp||{expId:"",refId:"",tol:0.1,maxShift:1,prom:10,topPct:50,topMax:7,lines:"ref",stars:false,res:null};
+      if(!S.cmp.lines) S.cmp.lines="ref";
+      if(!(o.sv>=4)){
+        S.cmp.tol=0.1; S.cmp.topPct=50; S.cmp.topMax=7; S.cmp.stars=false;
+        S.anno=S.anno.filter(function(a){return !(a.auto&&a.sym==="star");});
+      }
+      if(S.cmp.topPct==null) S.cmp.topPct=50;
+      if(S.cmp.topMax==null) S.cmp.topMax=7;
+      if(!(o.sv>=3)) S.cmp.prom=10;   /* 검출 기준의 뜻이 바뀌었다 */
+      var st=clone(DEFAULT_STYLE);
+      for(var k in o.style) if(k in st) st[k]=o.style[k];
+      if(!(o.sv>=2)){
+        /* 눈금·간격은 예전 값을 버리고 새 기본값을 쓴다 */
+        st.tickDir=DEFAULT_STYLE.tickDir; st.gap=DEFAULT_STYLE.gap;
+        st.xMajor=DEFAULT_STYLE.xMajor; st.xMinorStep=DEFAULT_STYLE.xMinorStep;
+        st.tickMajor=DEFAULT_STYLE.tickMajor; st.tickMinor=DEFAULT_STYLE.tickMinor;
+        st.tickLW=DEFAULT_STYLE.tickLW; st.axisLW=DEFAULT_STYLE.axisLW;
+        st.yMin=null; st.yMax=null;
+      }
+      st.gap=0;
+      S.sv=SV;
+      S.style=st;
+      S.view=(o.view==="exp"||o.view==="ref")?o.view:"final";
+    }
+  }catch(e){}
+}
+
+/* ===================================================================== */
+/* 파일 파싱                                                              */
+/* ===================================================================== */
+function readFileText(file){
+  return new Promise(function(res,rej){
+    var fr=new FileReader();
+    fr.onload=function(){res(String(fr.result));};
+    fr.onerror=function(){rej(fr.error);};
+    /* .ras 헤더에 Shift-JIS 바이트가 섞여 있어 UTF-8로 읽으면 깨진다 */
+    fr.readAsText(file,"ISO-8859-1");
+  });
+}
+
+function parseRas(text){
+  var lines=text.split(/\r?\n/),inData=false,pts=[],meta={};
+  for(var i=0;i<lines.length;i++){
+    var t=lines[i].trim(); if(!t) continue;
+    if(t.charAt(0)==="*"){
+      var u=t.toUpperCase();
+      if(u.indexOf("*RAS_INT_START")===0){inData=true;continue;}
+      if(u.indexOf("*RAS_INT_END")===0){inData=false;continue;}
+      var m=t.match(/^\*(\S+)\s+"?([^"]*)"?\s*$/);
+      if(m){
+        if(m[1]==="HW_XG_WAVE_LENGTH_ALPHA1") meta.lambda=parseFloat(m[2]);
+        if(m[1]==="HW_XG_TARGET_NAME") meta.target=m[2];
+        if(m[1]==="MEAS_SCAN_SPEED") meta.speed=parseFloat(m[2]);
+        if(m[1]==="MEAS_SCAN_STEP") meta.step=parseFloat(m[2]);
+      }
+      continue;
+    }
+    if(!inData) continue;
+    var p=t.split(/[\s,]+/),x=parseFloat(p[0]),y=parseFloat(p[1]);
+    if(isFinite(x)&&isFinite(y)) pts.push([x,y]);
+  }
+  return {pts:pts,meta:meta};
+}
+
+function parseXY(text){
+  var lines=text.split(/\r?\n/),pts=[];
+  for(var i=0;i<lines.length;i++){
+    var t=lines[i].trim();
+    if(!t||/^[#*;!'"]/.test(t)) continue;
+    var p=t.split(/[\s,;\t]+/);
+    var x=parseFloat(p[0]),y=parseFloat(p[1]);
+    if(!isFinite(x)||!isFinite(y)) continue;
+    pts.push([x,y]);
+  }
+  return {pts:pts,meta:{}};
+}
+
+function parseXrdml(text){
+  try{
+    var doc=new DOMParser().parseFromString(text,"text/xml");
+    var poss=doc.getElementsByTagName("positions"),pos=null;
+    for(var i=0;i<poss.length;i++){var a=poss[i].getAttribute("axis");if(a&&a.indexOf("2Theta")>=0){pos=poss[i];break;}}
+    if(!pos) pos=poss[0];
+    var s=parseFloat(pos.getElementsByTagName("startPosition")[0].textContent);
+    var e=parseFloat(pos.getElementsByTagName("endPosition")[0].textContent);
+    var node=doc.getElementsByTagName("intensities")[0]||doc.getElementsByTagName("counts")[0];
+    var arr=node.textContent.trim().split(/\s+/).map(Number);
+    var pts=[],n=arr.length;
+    for(var k=0;k<n;k++) pts.push([s+(e-s)*k/(n-1),arr[k]]);
+    return {pts:pts,meta:{}};
+  }catch(err){return {pts:[],meta:{}};}
+}
+
+function parsePattern(name,text){
+  var low=name.toLowerCase();
+  if(low.slice(-6)===".xrdml"||text.indexOf("<xrdMeasurement")>=0) return parseXrdml(text);
+  if(low.slice(-4)===".ras"||text.indexOf("RAS_INT_START")>=0) return parseRas(text);
+  return parseXY(text);
+}
+
+/* 레퍼런스 시트: 숫자만으로 이루어진 줄을 모아 열 구조를 추정한다 */
+function parseRefRows(text){
+  var lines=text.split(/\r?\n/),rows=[];
+  for(var i=0;i<lines.length;i++){
+    var t=lines[i].trim();
+    if(!t||/^[#*;!]/.test(t)) continue;
+    var tok=t.split(/[\s,;\t]+/);
+    if(tok.length<2) continue;
+    var nums=[],ok=true;
+    for(var j=0;j<tok.length;j++){
+      var v=parseFloat(tok[j]);
+      if(!isFinite(v)){ok=false;break;}
+      nums.push(v);
+    }
+    if(ok) rows.push(nums);
+  }
+  return rows;
+}
+function guessRefCols(rows){
+  if(!rows.length) return {cx:1,ci:2};
+  var w=rows[0].length;
+  if(w>=12) return {cx:8,ci:9};       /* h k l d Fr Fi |F| 2θ I M ID Phase */
+  if(w>=9)  return {cx:8,ci:9};
+  if(w>=4)  return {cx:1,ci:2};
+  return {cx:1,ci:2};
+}
+function buildRefPeaks(rows,cx,ci,mode,lambda){
+  var peaks=[];
+  for(var i=0;i<rows.length;i++){
+    var r=rows[i];
+    var a=r[cx-1],b=r[ci-1];
+    if(!isFinite(a)||!isFinite(b)) continue;
+    var x=a;
+    if(mode==="d"){
+      var s=lambda/(2*a);
+      if(!(s>0&&s<1)) continue;
+      x=2*Math.asin(s)*180/Math.PI;
+    }
+    var hkl=(r.length>=12)?[r[0],r[1],r[2]]:null;
+    peaks.push({x:x,i:b,hkl:hkl});
+  }
+  return peaks;
+}
+
+/* ===================================================================== */
+/* 그리기 도구 — 캔버스와 SVG에 같은 코드로 그린다                          */
+/* ===================================================================== */
+function CanvasPen(ctx,sc,st){this.c=ctx;this.s=sc;this.st=st;}
+CanvasPen.prototype.rect=function(x,y,w,h,o){
+  var c=this.c,s=this.s;o=o||{};
+  if(o.fill){c.fillStyle=o.fill;c.fillRect(x*s,y*s,w*s,h*s);}
+  if(o.stroke){c.strokeStyle=o.stroke;c.lineWidth=(o.lw||1)*s;c.strokeRect(x*s,y*s,w*s,h*s);}
+};
+CanvasPen.prototype.line=function(x1,y1,x2,y2,o){
+  var c=this.c,s=this.s;o=o||{};
+  c.save();
+  c.strokeStyle=o.color||"#000";c.lineWidth=(o.lw||1)*s;c.lineCap="butt";
+  if(o.dash) c.setLineDash([o.dash[0]*s,o.dash[1]*s]);
+  c.beginPath();c.moveTo(x1*s,y1*s);c.lineTo(x2*s,y2*s);c.stroke();
+  c.restore();
+};
+CanvasPen.prototype.poly=function(pts,o){
+  var c=this.c,s=this.s;o=o||{};if(pts.length<2) return;
+  c.strokeStyle=o.color||"#000";c.lineWidth=(o.lw||1)*s;c.lineJoin="round";c.lineCap="round";
+  c.beginPath();c.moveTo(pts[0][0]*s,pts[0][1]*s);
+  for(var i=1;i<pts.length;i++) c.lineTo(pts[i][0]*s,pts[i][1]*s);
+  c.stroke();
+};
+CanvasPen.prototype.shape=function(pts,o){
+  var c=this.c,s=this.s;o=o||{};if(pts.length<2) return;
+  c.beginPath();c.moveTo(pts[0][0]*s,pts[0][1]*s);
+  for(var i=1;i<pts.length;i++) c.lineTo(pts[i][0]*s,pts[i][1]*s);
+  c.closePath();
+  if(o.fill){c.fillStyle=o.fill;c.fill();}
+  if(o.stroke){c.strokeStyle=o.stroke;c.lineWidth=(o.lw||1)*s;c.stroke();}
+};
+CanvasPen.prototype.text=function(str,x,y,o){
+  var c=this.c,s=this.s;o=o||{};
+  c.save();
+  c.fillStyle=o.color||"#000";
+  c.font=(o.italic?"italic ":"")+(o.weight||400)+" "+(o.size||12)*s+"px "+(o.family||"Arial, sans-serif");
+  c.textAlign=o.anchor==="end"?"right":o.anchor==="middle"?"center":"left";
+  c.textBaseline=o.baseline||"alphabetic";
+  if(o.rot){c.translate(x*s,y*s);c.rotate(o.rot*Math.PI/180);c.fillText(str,0,0);}
+  else c.fillText(str,x*s,y*s);
+  c.restore();
+};
+CanvasPen.prototype.clip=function(x,y,w,h){var c=this.c,s=this.s;c.save();c.beginPath();c.rect(x*s,y*s,w*s,h*s);c.clip();};
+CanvasPen.prototype.unclip=function(){this.c.restore();};
+CanvasPen.prototype.measure=function(str,o){
+  var c=this.c,s=this.s;c.save();
+  c.font=((o&&o.weight)||400)+" "+((o&&o.size)||12)*s+"px "+((o&&o.family)||"Arial, sans-serif");
+  var w=c.measureText(str).width/s;c.restore();return w;
+};
+
+function SvgPen(w,h,st,measurer){this.o=[];this.w=w;this.h=h;this.st=st;this.n=0;this.m=measurer;}
+function at(v){return Math.round(v*1000)/1000;}
+SvgPen.prototype.rect=function(x,y,w,h,o){
+  o=o||{};
+  this.o.push('<rect x="'+at(x)+'" y="'+at(y)+'" width="'+at(w)+'" height="'+at(h)+'" fill="'+(o.fill||"none")+
+    '" stroke="'+(o.stroke||"none")+'" stroke-width="'+at(o.lw||1)+'"/>');
+};
+SvgPen.prototype.line=function(x1,y1,x2,y2,o){
+  o=o||{};
+  this.o.push('<line x1="'+at(x1)+'" y1="'+at(y1)+'" x2="'+at(x2)+'" y2="'+at(y2)+
+    '" stroke="'+(o.color||"#000")+'" stroke-width="'+at(o.lw||1)+'"'+
+    (o.dash?' stroke-dasharray="'+at(o.dash[0])+" "+at(o.dash[1])+'"':"")+'/>');
+};
+SvgPen.prototype.poly=function(pts,o){
+  o=o||{};if(pts.length<2) return;
+  var d="M"+at(pts[0][0])+" "+at(pts[0][1]);
+  for(var i=1;i<pts.length;i++) d+="L"+at(pts[i][0])+" "+at(pts[i][1]);
+  this.o.push('<path d="'+d+'" fill="none" stroke="'+(o.color||"#000")+'" stroke-width="'+at(o.lw||1)+
+    '" stroke-linejoin="round" stroke-linecap="round"/>');
+};
+SvgPen.prototype.shape=function(pts,o){
+  o=o||{};if(pts.length<2) return;
+  var d="M"+at(pts[0][0])+" "+at(pts[0][1]);
+  for(var i=1;i<pts.length;i++) d+="L"+at(pts[i][0])+" "+at(pts[i][1]);
+  d+="Z";
+  this.o.push('<path d="'+d+'" fill="'+(o.fill||"none")+'" stroke="'+(o.stroke||"none")+'" stroke-width="'+at(o.lw||1)+'"/>');
+};
+SvgPen.prototype.text=function(str,x,y,o){
+  o=o||{};
+  var bl=o.baseline==="middle"?"central":o.baseline==="top"?"text-before-edge":"alphabetic";
+  var an=o.anchor==="end"?"end":o.anchor==="middle"?"middle":"start";
+  var tr=o.rot?' transform="rotate('+at(o.rot)+" "+at(x)+" "+at(y)+')"':"";
+  this.o.push('<text x="'+at(x)+'" y="'+at(y)+'" fill="'+(o.color||"#000")+'" font-family="'+esc(o.family||"Arial, sans-serif")+
+    '" font-size="'+at(o.size||12)+'" font-weight="'+(o.weight||400)+'" text-anchor="'+an+
+    '" dominant-baseline="'+bl+'"'+tr+'>'+esc(str)+"</text>");
+};
+SvgPen.prototype.clip=function(x,y,w,h){
+  var id="clip"+(++this.n);
+  this.o.push('<clipPath id="'+id+'"><rect x="'+at(x)+'" y="'+at(y)+'" width="'+at(w)+'" height="'+at(h)+'"/></clipPath>');
+  this.o.push('<g clip-path="url(#'+id+')">');
+};
+SvgPen.prototype.unclip=function(){this.o.push("</g>");};
+SvgPen.prototype.measure=function(str,o){return this.m.measure(str,o);};
+SvgPen.prototype.out=function(){
+  return '<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="'+at(this.w)+
+    '" height="'+at(this.h)+'" viewBox="0 0 '+at(this.w)+" "+at(this.h)+'">\n<rect width="100%" height="100%" fill="#ffffff"/>\n'+
+    this.o.join("\n")+"\n</svg>\n";
+};
+
+/* 기호 그리기 */
+function drawSymbol(pen,kind,x,y,r,color){
+  var i,p=[];
+  if(kind==="none") return;
+  if(kind==="tri-down"||kind==="tri-down-fill"){
+    var hw=r,hh=r*1.5;
+    p=[[x-hw,y-hh/2],[x+hw,y-hh/2],[x,y+hh/2]];
+    pen.shape(p,{stroke:color,fill:kind==="tri-down-fill"?color:"none",lw:1.3});
+  }else if(kind==="tri-up"||kind==="tri-up-fill"){
+    var hw2=r,hh2=r*1.5;
+    p=[[x-hw2,y+hh2/2],[x+hw2,y+hh2/2],[x,y-hh2/2]];
+    pen.shape(p,{stroke:color,fill:kind==="tri-up-fill"?color:"none",lw:1.3});
+  }else if(kind==="star"){
+    for(i=0;i<10;i++){
+      var ang=(-90+i*36)*Math.PI/180,rr=(i%2===0)?r*1.35:r*0.55;
+      p.push([x+rr*Math.cos(ang),y+rr*Math.sin(ang)]);
+    }
+    pen.shape(p,{fill:color,lw:0});
+  }else if(kind==="circle"){
+    for(i=0;i<=24;i++){var a2=i/24*2*Math.PI;p.push([x+r*Math.cos(a2),y+r*Math.sin(a2)]);}
+    pen.shape(p,{fill:color,lw:0});
+  }else if(kind==="circle-open"){
+    for(i=0;i<=24;i++){var a3=i/24*2*Math.PI;p.push([x+r*Math.cos(a3),y+r*Math.sin(a3)]);}
+    pen.shape(p,{stroke:color,fill:"none",lw:1.3});
+  }else if(kind==="square"){
+    pen.shape([[x-r,y-r],[x+r,y-r],[x+r,y+r],[x-r,y+r]],{fill:color,lw:0});
+  }else if(kind==="square-open"){
+    pen.shape([[x-r,y-r],[x+r,y-r],[x+r,y+r],[x-r,y+r]],{stroke:color,fill:"none",lw:1.3});
+  }else if(kind==="diamond"){
+    pen.shape([[x,y-r*1.3],[x+r,y],[x,y+r*1.3],[x-r,y]],{fill:color,lw:0});
+  }else if(kind==="cross"){
+    pen.line(x-r,y-r,x+r,y+r,{color:color,lw:1.5});
+    pen.line(x-r,y+r,x+r,y-r,{color:color,lw:1.5});
+  }
+}
+var SYMBOLS=[["none","없음"],["tri-down","▽ 빈 역삼각형"],["tri-down-fill","▼ 찬 역삼각형"],["tri-up","△ 빈 삼각형"],["tri-up-fill","▲ 찬 삼각형"],
+  ["star","★ 별"],["circle","● 원"],["circle-open","○ 빈 원"],["square","■ 사각"],["square-open","□ 빈 사각"],["diamond","◆ 마름모"],["cross","✕"]];
+
+/* ===================================================================== */
+/* 데이터 → 그릴 값                                                        */
+/* ===================================================================== */
+/* 2θ 보정을 적용한 점들. 원본은 그대로 두고 그릴 때만 옮긴다. */
+function pointsOf(f){
+  var c=f.corr;
+  if(!c||c.type==="none"||!isFinite(c.v)||!c.v) return f.points;
+  var sig=c.type+":"+c.v;
+  if(f._csig===sig&&f._cpts) return f._cpts;
+  var out=new Array(f.points.length),i;
+  for(i=0;i<f.points.length;i++){
+    var x=f.points[i][0],th=x/2*Math.PI/180,d;
+    if(c.type==="disp") d=c.v*Math.cos(th);
+    else if(c.type==="strain") d=c.v*Math.tan(th);
+    else d=c.v;
+    out[i]=[x-d,f.points[i][1]];
+  }
+  f._csig=sig; f._cpts=out;
+  return out;
+}
+function appliedText(c){
+  if(!c||c.type==="none"||!c.v) return "";
+  var a=Math.abs(c.v).toFixed(3),op=(c.v>=0?"빼서":"더해서");
+  if(c.type==="disp") return "측정 2θ에서 "+a+"\u00B7cos θ 만큼 "+op+" 그립니다";
+  if(c.type==="strain") return "측정 2θ에서 "+a+"\u00B7tan θ 만큼 "+op+" 그립니다";
+  return "측정 2θ에서 "+a+"\u00B0 를 "+op+" 그립니다";
+}
+function corrText(c){
+  if(!c||c.type==="none"||!c.v) return "";
+  var v=(c.v>=0?"+":"")+c.v.toFixed(3);
+  if(c.type==="disp") return "Δ2θ = "+v+"·cos θ";
+  if(c.type==="strain") return "Δ2θ = "+v+"·tan θ";
+  return "Δ2θ = "+v+"\u00B0";
+}
+
+function expSeries(){
+  var st=S.style,out=[];
+  for(var i=0;i<S.exp.length;i++){
+    var f=S.exp[i];
+    if(!f.visible) continue;
+    var pts=pointsOf(f),mn=Infinity,mx=-Infinity,k;
+    for(k=0;k<pts.length;k++){
+      var x=pts[k][0];
+      if(x<st.xmin||x>st.xmax) continue;
+      if(pts[k][1]<mn) mn=pts[k][1];
+      if(pts[k][1]>mx) mx=pts[k][1];
+    }
+    if(!isFinite(mn)){mn=0;mx=1;}
+    var span=(mx-mn)||1,o=new Array(pts.length);
+    for(k=0;k<pts.length;k++){
+      var v=f.normalize?(pts[k][1]-mn)/span*100:(pts[k][1]-mn);
+      o[k]=[pts[k][0],v*f.scale+f.offset];
+    }
+    out.push({f:f,pts:o});
+  }
+  return out;
+}
+function valueAt(pts,x){
+  var lo=0,hi=pts.length-1;
+  if(!pts.length) return 0;
+  if(x<=pts[0][0]) return pts[0][1];
+  if(x>=pts[hi][0]) return pts[hi][1];
+  while(hi-lo>1){var mid=(lo+hi)>>1;if(pts[mid][0]<=x) lo=mid;else hi=mid;}
+  var t=(x-pts[lo][0])/((pts[hi][0]-pts[lo][0])||1);
+  return pts[lo][1]+t*(pts[hi][1]-pts[lo][1]);
+}
+function localMax(pts,x,win){
+  var m=-Infinity;
+  for(var i=0;i<pts.length;i++){
+    if(pts[i][0]<x-win) continue;
+    if(pts[i][0]>x+win) break;
+    if(pts[i][1]>m) m=pts[i][1];
+  }
+  return isFinite(m)?m:valueAt(pts,x);
+}
+function expYRange(series){
+  var st=S.style;
+  var mn=Infinity,mx=-Infinity;
+  for(var i=0;i<series.length;i++){
+    var p=series[i].pts;
+    for(var k=0;k<p.length;k++){
+      if(p[k][0]<st.xmin||p[k][0]>st.xmax) continue;
+      if(p[k][1]<mn) mn=p[k][1];
+      if(p[k][1]>mx) mx=p[k][1];
+    }
+  }
+  if(!isFinite(mn)){mn=0;mx=100;}
+  var pad=(mx-mn)*0.06||5;
+  var lo=mn-pad*0.5,hi=mx+pad*1.6;
+  AUTOY=[lo,hi];
+  if(st.yMin!=null&&st.yMin!=="") lo=+st.yMin;
+  if(st.yMax!=null&&st.yMax!=="") hi=+st.yMax;
+  if(!(hi>lo)){lo=AUTOY[0];hi=AUTOY[1];}
+  return [lo,hi];
+}
+function refPeaksOf(r){
+  var st=S.style,out=[],mx=0,i;
+  for(i=0;i<r.peaks.length;i++){
+    var p=r.peaks[i];
+    if(p.x<st.xmin||p.x>st.xmax) continue;
+    out.push(p);
+    if(p.i>mx) mx=p.i;
+  }
+  mx=mx||1;
+  var res=[];
+  for(i=0;i<out.length;i++){
+    var h=out[i].i/mx*100;
+    if(h<r.minI) continue;
+    res.push({x:out[i].x,h:h,hkl:out[i].hkl});
+  }
+  return res;
+}
+
+/* ===================================================================== */
+/* 도면                                                                   */
+/* ===================================================================== */
+function layout(mode){
+  var st=S.style,L=st.marginL,R=st.marginR,T=st.marginT,B=st.marginB;
+  var pw=st.width-L-R,ph=st.height-T-B;
+  if(pw<40||ph<40) return null;
+  if(mode==="final"){
+    var rh=(ph-st.gap)*st.refRatio,eh=ph-st.gap-rh;
+    return [{key:"ref",x:L,y:T,w:pw,h:rh},{key:"exp",x:L,y:T+rh+st.gap,w:pw,h:eh}];
+  }
+  return [{key:mode,x:L,y:T,w:pw,h:ph}];
+}
+
+function xTicks(){
+  var st=S.style,out=[],step=st.xMajor;
+  if(!(step>0)) return out;
+  var first=Math.ceil((st.xmin-1e-9)/step)*step;
+  for(var v=first;v<=st.xmax+1e-9;v+=step) out.push(Math.round(v*1e6)/1e6);
+  return out;
+}
+
+function drawFigure(pen,mode){
+  var st=S.style,panels=layout(mode);
+  if(!panels) return;
+  pen.rect(0,0,st.width,st.height,{fill:"#ffffff"});
+  var series=expSeries(),yr=expYRange(series);
+  var bottom=panels[panels.length-1];
+
+  for(var pi=0;pi<panels.length;pi++){
+    var p=panels[pi];
+    var X=function(v){return p.x+(v-st.xmin)/((st.xmax-st.xmin)||1)*p.w;};
+
+    if(p.key==="exp"){
+      var Y=function(v){return p.y+p.h-(v-yr[0])/((yr[1]-yr[0])||1)*p.h;};
+      pen.clip(p.x,p.y,p.w,p.h);
+      cmpLines(pen,X,p.y,p.y+p.h);
+      for(var si=0;si<series.length;si++){
+        var sObj=series[si],pts=sObj.pts,dev=[];
+        for(var k=0;k<pts.length;k++){
+          if(pts[k][0]<st.xmin-1||pts[k][0]>st.xmax+1) continue;
+          dev.push([X(pts[k][0]),Y(pts[k][1])]);
+        }
+        pen.poly(dev,{color:sObj.f.color,lw:sObj.f.lw});
+        /* 레퍼런스 피크 자동 표시 */
+        if(sObj.f.markRef){
+          var rr=null;
+          for(var q=0;q<S.ref.length;q++) if(S.ref[q].id===sObj.f.markRef) rr=S.ref[q];
+          if(rr){
+            var pk=refPeaksOf(rr);
+            for(var m=0;m<pk.length;m++){
+              if(pk[m].h<sObj.f.markMinI) continue;
+              var yv=localMax(pts,pk[m].x,sObj.f.markWin)+sObj.f.markDy;
+              drawSymbol(pen,sObj.f.markSym,X(pk[m].x),Y(yv),sObj.f.markSize,sObj.f.markColor||sObj.f.color);
+            }
+          }
+        }
+      }
+      /* 곡선 이름 */
+      for(var li=0;li<series.length;li++){
+        var fo=series[li].f;
+        if(!fo.label) continue;
+        var lx=isFinite(fo.labelX)?fo.labelX:(st.xmax-2);
+        if(lx<st.xmin||lx>st.xmax) lx=st.xmax-(st.xmax-st.xmin)*0.04;
+        var ly=isFinite(fo.labelY)?fo.labelY:(fo.offset+14);
+        var anc=(lx>(st.xmin+st.xmax)/2)?"end":"start";
+        pen.text(fo.label,X(lx),Y(ly),{size:st.labelSize,weight:st.labelWeight,color:fo.color,family:st.family,anchor:anc,baseline:"middle"});
+      }
+      drawAnno(pen,"exp",X,Y);
+      pen.unclip();
+    }else{
+      var top=110,Yr=function(v){return p.y+p.h-v/top*p.h;};
+      pen.clip(p.x,p.y,p.w,p.h);
+      cmpLines(pen,X,p.y,p.y+p.h);
+      for(var ri=0;ri<S.ref.length;ri++){
+        var r=S.ref[ri];
+        if(!r.visible) continue;
+        var peaks=refPeaksOf(r);
+        for(var j=0;j<peaks.length;j++){
+          var xx=X(peaks[j].x);
+          pen.line(xx,Yr(0),xx,Yr(peaks[j].h*r.height/100),{color:r.color,lw:r.lw});
+        }
+        if(r.label){
+          var rlx=isFinite(r.labelX)?r.labelX:(st.xmax-2);
+          if(rlx<st.xmin||rlx>st.xmax) rlx=st.xmax-(st.xmax-st.xmin)*0.04;
+          var rly=isFinite(r.labelY)?r.labelY:95;
+          var ranc=(rlx>(st.xmin+st.xmax)/2)?"end":"start";
+          pen.text(r.label,X(rlx),Yr(rly),{size:st.labelSize,weight:st.labelWeight,color:r.color,family:st.family,anchor:ranc,baseline:"middle"});
+        }
+      }
+      drawAnno(pen,"ref",X,Yr);
+      pen.unclip();
+    }
+
+    /* 축 */
+    var alw=st.axisLW;
+    if(st.box) pen.rect(p.x,p.y,p.w,p.h,{stroke:"#000",lw:alw});
+    else{
+      pen.line(p.x,p.y+p.h,p.x+p.w,p.y+p.h,{color:"#000",lw:alw});
+      pen.line(p.x,p.y,p.x,p.y+p.h,{color:"#000",lw:alw});
+    }
+
+  }
+
+  /* 눈금과 축 숫자 — x축을 공유하므로 맨 아래 칸 밑변에만 붙인다 */
+  (function(){
+    var p=bottom,baseY=p.y+p.h,top0=panels[0];
+    var dirIn=(st.tickDir==="in"),both=(st.tickDir==="both");
+    var outLen=(dirIn&&!both)?0:st.tickMajor;
+    function tickMark(xv,len){
+      var xp=p.x+(xv-st.xmin)/((st.xmax-st.xmin)||1)*p.w;
+      if(xp<p.x-0.01||xp>p.x+p.w+0.01) return;
+      if(dirIn||both) pen.line(xp,baseY,xp,baseY-len,{color:"#000",lw:st.tickLW});
+      if(!dirIn||both) pen.line(xp,baseY,xp,baseY+len,{color:"#000",lw:st.tickLW});
+      if(st.mirrorTop){
+        if(dirIn||both) pen.line(xp,top0.y,xp,top0.y+len,{color:"#000",lw:st.tickLW});
+        if(!dirIn||both) pen.line(xp,top0.y,xp,top0.y-len,{color:"#000",lw:st.tickLW});
+      }
+    }
+    var majors=xTicks(),mi;
+    if(st.xMinorStep>0){
+      var step=st.xMinorStep,first=Math.ceil((st.xmin-1e-9)/step)*step;
+      var cnt=Math.floor((st.xmax-first)/step+1e-9);
+      for(var q2=0;q2<=cnt;q2++){
+        var mv=first+q2*step;
+        if(Math.abs(mv/st.xMajor-Math.round(mv/st.xMajor))<1e-6) continue;
+        if(mv>st.xmin+1e-9&&mv<st.xmax-1e-9) tickMark(mv,st.tickMinor);
+      }
+    }
+    for(mi=0;mi<majors.length;mi++) tickMark(majors[mi],st.tickMajor);
+
+    var labY=baseY+outLen+7+st.tickSize*0.5;
+    for(mi=0;mi<majors.length;mi++){
+      var xp2=p.x+(majors[mi]-st.xmin)/((st.xmax-st.xmin)||1)*p.w;
+      pen.text(String(majors[mi]),xp2,labY,{size:st.tickSize,weight:st.tickWeight,family:st.family,anchor:"middle",baseline:"middle"});
+    }
+    pen.text(st.xTitle,p.x+p.w/2,labY+st.tickSize*0.5+12+st.titleSize*0.75,
+      {size:st.titleSize,weight:st.titleWeight,family:st.family,anchor:"middle",baseline:"alphabetic"});
+  })();
+
+  /* y축 제목 */
+  var target=panels[panels.length-1];
+  if(st.yTitleOn==="all"){
+    var top0=panels[0],bot0=panels[panels.length-1];
+    target={y:top0.y,h:bot0.y+bot0.h-top0.y};
+  }
+  pen.text(st.yTitle,st.marginL-st.yTitlePad,target.y+target.h/2,
+    {size:st.titleSize,weight:st.titleWeight,family:st.family,anchor:"middle",baseline:"alphabetic",rot:-90});
+}
+
+function cmpLines(pen,X,yTop,yBot){
+  var c=S.cmp;
+  if(!c||!c.res||c.lines==="off") return;
+  var sh=(c.lines==="shift")?c.res.best.shift:0,L=c.res.refs,i;
+  for(i=0;i<L.length;i++){
+    var xp=X(L[i].x+sh);
+    pen.line(xp,yTop,xp,yBot,{color:"#e01b1b",lw:0.8,dash:[3,3]});
+  }
+}
+
+function drawAnno(pen,panel,X,Y){
+  var st=S.style;
+  for(var i=0;i<S.anno.length;i++){
+    var a=S.anno[i];
+    if(a.panel!==panel) continue;
+    var x=X(a.x),y=Y(a.y);
+    if(a.sym&&a.sym!=="none") drawSymbol(pen,a.sym,x,y,a.size*0.45,a.color);
+    if(a.text) pen.text(a.text,x+(a.sym&&a.sym!=="none"?a.size*0.9:0),y,
+      {size:a.size,weight:600,color:a.color,family:st.family,anchor:"start",baseline:"middle"});
+  }
+}
+
+/* ===================================================================== */
+/* 미리보기 캔버스                                                        */
+/* ===================================================================== */
+var CV=null,CTX=null,DPR=1;
+function renderPreview(){
+  var st=S.style,mode=S.view;
+  if(!CV) return;
+  DPR=Math.min(window.devicePixelRatio||1,2)*1.5;
+  CV.width=Math.round(st.width*DPR);CV.height=Math.round(st.height*DPR);
+  CV.style.width=st.width+"px";CV.style.height=st.height+"px";
+  CTX.setTransform(1,0,0,1,0,0);
+  CTX.clearRect(0,0,CV.width,CV.height);
+  var pen=new CanvasPen(CTX,DPR,st);
+  drawFigure(pen,mode);
+  var note=$("yAutoNote");
+  if(note) note.textContent="지금 세로 자동 범위는 "+Math.round(AUTOY[0])+" ~ "+Math.round(AUTOY[1])+
+    " 입니다. y 칸을 비우면 자동, 숫자를 적으면 그 구간만 잘라 확대합니다.";
+}
+
+function exportCanvas(scale){
+  var st=S.style,c=document.createElement("canvas");
+  c.width=Math.round(st.width*scale);c.height=Math.round(st.height*scale);
+  var ctx=c.getContext("2d");
+  drawFigure(new CanvasPen(ctx,scale,st),S.view);
+  return c;
+}
+function exportSvg(){
+  var st=S.style;
+  var meas=new CanvasPen(document.createElement("canvas").getContext("2d"),1,st);
+  var pen=new SvgPen(st.width,st.height,st,meas);
+  drawFigure(pen,S.view);
+  return pen.out();
+}
+
+/* 내려받기 — 아티팩트 환경에서는 downloads 기능으로만 가능하다 */
+var DL=null,DLready=false;
+var SANDBOX=!!(window.claude&&window.claude.use);   /* 클로드 아티팩트 안에서 도는가 */
+if(SANDBOX) claude.use("downloads").then(function(d){DL=d;DLready=true;syncExport();},function(){DLready=true;syncExport();});
+else DLready=true;
+
+/* 웹앱(설치본 포함)에서는 그냥 파일로 내려받는다 */
+function saveLocal(filename,data){
+  try{
+    var blob=(typeof data==="string")
+      ? new Blob([data],{type:/\.svg$/i.test(filename)?"image/svg+xml;charset=utf-8":"text/plain;charset=utf-8"})
+      : new Blob([data],{type:"image/png"});
+    var url=URL.createObjectURL(blob),a=document.createElement("a");
+    a.href=url;a.download=filename;a.style.display="none";
+    document.body.appendChild(a);a.click();
+    setTimeout(function(){URL.revokeObjectURL(url);a.remove();},1500);
+    setMsg("저장했습니다 — "+filename);
+  }catch(e){ setMsg("저장하지 못했습니다.",true); }
+}
+
+function blobToBytes(blob){
+  return blob.arrayBuffer().then(function(buf){return new Uint8Array(buf);});
+}
+function doDownload(filename,data,fallbackNote){
+  if(!SANDBOX){ saveLocal(filename,data); return; }
+  if(!DL){ setMsg("이 화면에서는 파일 저장이 막혀 있습니다 — 그림을 마우스 오른쪽 클릭해 저장하거나 ‘이미지 복사’를 쓰세요.",true); return; }
+  DL.save({filename:filename,data:data}).then(function(){setMsg("저장했습니다 — "+filename);},
+    function(e){setMsg("저장이 취소되었거나 실패했습니다.",true);});
+}
+function setMsg(t,bad){
+  var el=$("msg"); if(!el) return;
+  el.textContent=t; el.style.color=bad?"var(--warn)":"var(--muted)";
+  clearTimeout(setMsg._t); setMsg._t=setTimeout(function(){el.textContent="";},5000);
+}
+function syncExport(){
+  var b=$("btnPng"),c=$("btnSvg"),n=$("dlNote");
+  if(!b) return;
+  var ok=!SANDBOX||!!DL;
+  b.disabled=!ok;c.disabled=!ok;
+  if(n) n.textContent=ok?"":"파일 저장이 막힌 화면입니다. 그림을 오른쪽 클릭 → 이미지 저장 하거나 ‘이미지 복사’를 쓰세요.";
+}
+
+/* ===================================================================== */
+/* UI — 공통 위젯                                                         */
+/* ===================================================================== */
+function fld(label,id,value,attrs){
+  return '<div class="fld"><label for="'+id+'">'+esc(label)+'</label><input id="'+id+'" value="'+esc(value)+'" '+(attrs||"")+'></div>';
+}
+function selFld(label,id,value,opts){
+  var h='<div class="fld"><label for="'+id+'">'+esc(label)+'</label><select id="'+id+'">';
+  for(var i=0;i<opts.length;i++) h+='<option value="'+esc(opts[i][0])+'"'+(String(opts[i][0])===String(value)?" selected":"")+">"+esc(opts[i][1])+"</option>";
+  return h+"</select></div>";
+}
+
+/* ===================================================================== */
+/* UI — 측정 데이터 탭                                                     */
+/* ===================================================================== */
+
+
+function cardExp(){
+  var h='<div class="card"><h3>\u2460 측정 데이터 <span class="badge">'+S.exp.length+'개</span></h3>'+
+    '<div class="drop" id="dropExp"><b>파일을 끌어다 놓거나 눌러서 고르세요</b><span>.ras · .txt · .csv · .xy · .dat · .xrdml — 여러 개 한꺼번에</span></div>'+
+    '<input type="file" id="fileExp" multiple accept=".ras,.txt,.csv,.xy,.dat,.asc,.xrdml,.raw" hidden>';
+
+  if(S.exp.length>1){
+    h+='<div class="row" style="margin-top:11px">'+
+       '<button class="ghost" id="btnOverlay" type="button">겹쳐 그리기 선택</button>'+
+       '<button class="ghost" id="btnAutoStack" type="button">자동 간격 적용</button>'+
+       '<input id="stackGap" class="mono" value="'+(S.stackGap||60)+'" style="width:64px;border:1px solid var(--line);border-radius:6px;padding:4px 6px;background:var(--surface)">'+
+       '</div><div class="hint" style="margin-top:6px">자동 간격: 맨 아래 곡선부터 위로 이 값만큼씩 띄웁니다.</div>';
+  }
+  if(S.overlayOpen){
+    h+='<div class="card" style="margin-top:11px;background:var(--surface2)"><h3>겹쳐 그릴 파일</h3><div class="hint" style="margin-bottom:8px">체크한 파일만 한 그래프에 겹쳐 그립니다.</div>';
+    for(var i=0;i<S.exp.length;i++){
+      h+='<label class="chk" style="padding:3px 0"><input type="checkbox" data-ov="'+S.exp[i].id+'"'+(S.exp[i].visible?" checked":"")+'><span style="color:'+esc(S.exp[i].color)+'">\u25A0</span> '+esc(S.exp[i].name)+'</label>';
+    }
+    h+='<div class="row end" style="margin-top:8px"><button class="ghost" id="ovAll" type="button">모두 선택</button><button class="ghost" id="ovNone" type="button">모두 해제</button><button class="primary" id="ovClose" type="button">닫기</button></div></div>';
+  }
+
+  h+='<div class="flist">';
+  if(!S.exp.length) h+='<div class="empty">아직 올린 파일이 없습니다.</div>';
+  for(var k=0;k<S.exp.length;k++) h+=expItem(S.exp[k],k);
+  return h+"</div></div>";
+}
+
+function expItem(f,idx){
+  var refOpts=[["","사용 안 함"]];
+  for(var i=0;i<S.ref.length;i++) refOpts.push([S.ref[i].id,S.ref[i].name]);
+  return '<div class="fitem'+(f.visible?"":" off")+'" data-id="'+f.id+'">'+
+    '<div class="fhead">'+
+      '<input type="checkbox" data-act="vis" '+(f.visible?"checked":"")+' title="그래프에 표시">'+
+      '<button class="swatch" data-act="color" style="background:'+esc(f.color)+'" title="색"></button>'+
+      '<input class="fname" data-act="name" value="'+esc(f.name)+'">'+
+      '<button class="iconbtn" data-act="up" title="위로">▲</button>'+
+      '<button class="iconbtn" data-act="down" title="아래로">▼</button>'+
+      '<button class="iconbtn" data-act="more" title="세부 설정">'+(f.open?"▾":"▸")+'</button>'+
+      '<button class="iconbtn danger" data-act="del" title="삭제">✕</button>'+
+    '</div>'+
+    '<div class="fbody">'+
+      fld("위아래 이동 (offset)","o-"+f.id,f.offset,'data-act="offset" type="number" step="5" class="mono"')+
+      fld("세로 배율","s-"+f.id,f.scale,'data-act="scale" type="number" step="0.1" min="0.05" class="mono"')+
+      (f.open?
+        fld("선 굵기","lw-"+f.id,f.lw,'data-act="lw" type="number" step="0.1" min="0.1" class="mono"')+
+        selFld("세기 정규화","n-"+f.id,f.normalize?"1":"0",[["1","최대 100으로 맞춤"],["0","원래 counts"]])+
+        fld("그림 안 이름","lb-"+f.id,f.label,'data-act="label"')+
+        fld("이름 위치 2θ","lx-"+f.id,f.labelX,'data-act="labelX" type="number" step="1" class="mono"')+
+        fld("이름 높이","ly-"+f.id,f.labelY,'data-act="labelY" type="number" step="2" class="mono"')+
+        selFld("피크 표시 기준","mr-"+f.id,f.markRef||"",refOpts)+
+        selFld("표시 기호","ms-"+f.id,f.markSym,SYMBOLS)+
+        '<div class="fld"><label>기호 색</label><button class="swatch" data-act="markColorPick" style="width:100%;height:28px;background:'+esc(f.markColor)+'"></button></div>'+
+        fld("기호 크기","mz-"+f.id,f.markSize,'data-act="markSize" type="number" step="0.5" min="1" class="mono"')+
+        fld("기호 높이 여유","md-"+f.id,f.markDy,'data-act="markDy" type="number" step="1" class="mono"')+
+        fld("최소 세기 %","mi-"+f.id,f.markMinI,'data-act="markMinI" type="number" step="1" min="0" max="100" class="mono"')
+      :"")+
+      ((f.corr&&f.corr.type!=="none"&&f.corr.v)?
+        '<div class="fmeta" style="color:var(--accent);font-weight:650">2θ 보정 '+esc(corrText(f.corr))+
+        ' <button class="iconbtn" data-act="clearCorr" title="보정 해제">\u2715</button></div>':"")+
+      '<div class="fmeta">'+f.points.length.toLocaleString()+"점 · "+fmt(f.x0)+"–"+fmt(f.x1)+"° · 최대 "+Math.round(f.ymax).toLocaleString()+" counts"+
+        (f.lambda?" · λ="+f.lambda+" Å":"")+"</div>"+
+    "</div></div>";
+}
+function fmt(v){return (Math.round(v*100)/100).toString();}
+
+/* ===================================================================== */
+/* UI — 레퍼런스 탭                                                        */
+/* ===================================================================== */
+function cardRef(){
+  var h='<div class="card"><h3>\u2461 레퍼런스 데이터 <span class="badge">'+S.ref.length+'개</span></h3>'+
+    '<div class="drop" id="dropRef"><b>레퍼런스 시트를 끌어다 놓으세요</b><span>ICSD/PDF 계산 시트 · 2θ와 I 열이 있는 텍스트</span></div>'+
+    '<input type="file" id="fileRef" multiple accept=".txt,.csv,.dat,.prn,.xy" hidden>'+
+    '<div class="flist">';
+  if(!S.ref.length) h+='<div class="empty">아직 올린 레퍼런스가 없습니다.</div>';
+  for(var i=0;i<S.ref.length;i++) h+=refItem(S.ref[i]);
+  return h+"</div></div>";
+}
+
+function refItem(r){
+  var w=r.rows.length?r.rows[0].length:0;
+  var cols=[];
+  for(var c=1;c<=w;c++) cols.push([c,c+"열"]);
+  return '<div class="fitem'+(r.visible?"":" off")+'" data-rid="'+r.id+'">'+
+    '<div class="fhead">'+
+      '<input type="checkbox" data-act="vis" '+(r.visible?"checked":"")+'>'+
+      '<button class="swatch" data-act="color" style="background:'+esc(r.color)+'"></button>'+
+      '<input class="fname" data-act="name" value="'+esc(r.name)+'">'+
+      '<button class="iconbtn" data-act="up">▲</button>'+
+      '<button class="iconbtn" data-act="down">▼</button>'+
+      '<button class="iconbtn" data-act="more">'+(r.open?"▾":"▸")+'</button>'+
+      '<button class="iconbtn danger" data-act="del">✕</button>'+
+    '</div>'+
+    '<div class="fbody">'+
+      fld("그림 안 이름","rl-"+r.id,r.label,'data-act="label"')+
+      fld("막대 높이 %","rh-"+r.id,r.height,'data-act="height" type="number" step="5" min="5" max="100" class="mono"')+
+      (r.open?
+        selFld("x 열","rx-"+r.id,r.cx,cols)+
+        selFld("세기 열","ri-"+r.id,r.ci,cols)+
+        selFld("x 열의 값","rm-"+r.id,r.mode,[["2theta","2θ (도)"],["d","d 간격 (Å)"]])+
+        fld("λ (Å)","rw-"+r.id,r.lambda,'data-act="lambda" type="number" step="0.000001" class="mono"')+
+        fld("막대 굵기","rlw-"+r.id,r.lw,'data-act="lw" type="number" step="0.1" min="0.1" class="mono"')+
+        fld("최소 세기 % 이상만","rmi-"+r.id,r.minI,'data-act="minI" type="number" step="0.5" min="0" class="mono"')+
+        fld("이름 위치 2θ","rlx-"+r.id,r.labelX,'data-act="labelX" type="number" step="1" class="mono"')+
+        fld("이름 높이","rly-"+r.id,r.labelY,'data-act="labelY" type="number" step="5" class="mono"')
+      :"")+
+      '<div class="fmeta">'+r.rows.length.toLocaleString()+"줄 · 보이는 피크 "+refPeaksOf(r).length+"개</div>"+
+    "</div></div>";
+}
+
+/* ===================================================================== */
+/* UI — 주석                                                              */
+/* ===================================================================== */
+function cardAxis(){
+  var st=S.style;
+  var normAll=S.exp.length?(S.exp.every(function(f){return f.normalize;})?"1":(S.exp.every(function(f){return !f.normalize;})?"0":"mix")):"1";
+  return '<div class="card"><h3>\u2462 축 범위</h3><div class="sgrid">'+
+    fld("x 최소 (2\u03B8)","ax-xmin",st.xmin,'data-st="xmin" type="number" step="1" class="mono"')+
+    fld("x 최대 (2\u03B8)","ax-xmax",st.xmax,'data-st="xmax" type="number" step="1" class="mono"')+
+    fld("y 최소 (비우면 자동)","ax-yMin",st.yMin==null?"":st.yMin,'data-st="yMin" type="number" step="10" placeholder="자동" class="mono"')+
+    fld("y 최대 (비우면 자동)","ax-yMax",st.yMax==null?"":st.yMax,'data-st="yMax" type="number" step="10" placeholder="자동" class="mono"')+
+    '<div class="fld full"><label for="ax-norm">세기 단위</label><select id="ax-norm">'+
+      '<option value="1"'+(normAll==="1"?" selected":"")+'>정규화 — 가장 센 피크를 100으로</option>'+
+      '<option value="0"'+(normAll==="0"?" selected":"")+'>원래 counts 그대로</option>'+
+      (normAll==="mix"?'<option value="mix" selected>파일마다 다름</option>':"")+
+    '</select></div>'+
+    fld("큰 눈금 간격 (\u00B0)","ax-xMajor",st.xMajor,'data-st="xMajor" type="number" step="1" min="0.5" class="mono"')+
+    fld("작은 눈금 간격 (\u00B0)","ax-xMinorStep",st.xMinorStep,'data-st="xMinorStep" type="number" step="0.5" min="0" class="mono"')+
+    '</div><div class="hint" id="yAutoNote" style="margin-top:7px"></div></div>';
+}
+
+/* ---------- 피크 찾기 ---------- */
+function detectPeaks(pts,x0,x1,snr){
+  var xs=[],ys=[],i,k;
+  for(i=0;i<pts.length;i++){ if(pts[i][0]<x0||pts[i][0]>x1) continue; xs.push(pts[i][0]); ys.push(pts[i][1]); }
+  var n=xs.length; if(n<9) return [];
+  var step=(xs[n-1]-xs[0])/(n-1)||0.02;
+  /* 잡음을 줄이려고 약 0.06도 폭으로 평탄화한다 */
+  var half=Math.max(1,Math.round(0.03/step)),sv=new Array(n);
+  for(i=0;i<n;i++){
+    var a=Math.max(0,i-half),b=Math.min(n-1,i+half),sum=0;
+    for(k=a;k<=b;k++) sum+=ys[k];
+    sv[i]=sum/(b-a+1);
+  }
+  var mn=Infinity,mx=-Infinity;
+  for(i=0;i<n;i++){ if(sv[i]<mn) mn=sv[i]; if(sv[i]>mx) mx=sv[i]; }
+  var rng=(mx-mn)||1;
+  /* 이웃한 점끼리의 차이로 잡음 크기를 어림잡는다 (가운뎃값 기준) */
+  var dif=[];
+  for(i=1;i<n;i++) dif.push(Math.abs(ys[i]-ys[i-1]));
+  dif.sort(function(a,b){return a-b;});
+  var sig=(dif[Math.floor(dif.length/2)]||0)/0.954/Math.sqrt(2*half+1);
+  var minProm=Math.max(sig*snr,rng*0.0002);
+  var win=Math.max(2,Math.round(0.10/step)),span=Math.max(win*3,Math.round(1.2/step));
+  var out=[];
+  for(i=win;i<n-win;i++){
+    var v=sv[i],isMax=true;
+    for(k=i-win;k<=i+win;k++) if(sv[k]>v){isMax=false;break;}
+    if(!isMax) continue;
+    var lmin=v,rmin=v,kk;
+    for(kk=i;kk>=Math.max(0,i-span);kk--){ if(sv[kk]>v+1e-9) break; if(sv[kk]<lmin) lmin=sv[kk]; }
+    for(kk=i;kk<=Math.min(n-1,i+span);kk++){ if(sv[kk]>v+1e-9) break; if(sv[kk]<rmin) rmin=sv[kk]; }
+    var prom=v-Math.max(lmin,rmin);
+    if(prom<minProm) continue;
+    /* 꼭짓점 위치를 포물선으로 다듬는다 */
+    var y0=sv[i-1],y1=sv[i],y2=sv[i+1],den=(y0-2*y1+y2),dd=den?0.5*(y0-y2)/den:0;
+    if(!isFinite(dd)||Math.abs(dd)>1) dd=0;
+    out.push({x:xs[i]+dd*step,y:sv[i],rel:(sv[i]-mn)/rng*100,prom:prom,promRel:prom/rng*100});
+  }
+  out.sort(function(a,b){return b.prom-a.prom;});
+  var keep=[];
+  for(i=0;i<out.length;i++){
+    var ok=true;
+    for(k=0;k<keep.length;k++) if(Math.abs(keep[k].x-out[i].x)<0.15){ok=false;break;}
+    if(ok) keep.push(out[i]);
+  }
+  keep.sort(function(a,b){return a.x-b.x;});
+  return keep;
+}
+
+/* ---------- 레퍼런스 피크와 맞춰 보기 ---------- */
+function matchPeaks(refs,meas,tol,maxShift){
+  var i,j;
+  for(i=0;i<refs.length;i++) refs[i]._i=i;
+  function assign(shift){
+    /* 레퍼런스 한 줄마다 가장 가까운 측정 피크를 찾는다.
+       겹친 반사는 같은 측정 피크 하나로 설명되므로 독점시키지 않는다. */
+    var pairs=[],err=0,sc=0,hit={},q,used=0;
+    for(var a=0;a<refs.length;a++){
+      var t=refs[a].x+shift,best=-1,bd=tol+1;
+      for(var b=0;b<meas.length;b++){
+        var d=Math.abs(meas[b].x-t);
+        if(d<bd){bd=d;best=b;}
+      }
+      if(best>=0&&bd<=tol){
+        hit[best]=1;
+        pairs.push({ref:refs[a],meas:meas[best],mi:best,res:meas[best].x-t});
+        err+=bd; sc+=Math.sqrt(Math.max(refs[a].h,0.5)/100)*(1-bd/tol);
+      }
+    }
+    for(q in hit) used++;
+    return {shift:shift,pairs:pairs,count:pairs.length,used:used,score:sc,mae:pairs.length?err/pairs.length:0};
+  }
+  var zero=assign(0),best=zero,seen={};
+  for(i=0;i<refs.length;i++) for(j=0;j<meas.length;j++){
+    var d=meas[j].x-refs[i].x;
+    if(Math.abs(d)>maxShift) continue;
+    var key=Math.round(d*200);
+    if(seen[key]) continue;
+    seen[key]=1;
+    var c=assign(key/200);
+    if(c.score>best.score+1e-9) best=c;
+  }
+  if(best.pairs.length){
+    var m=0;
+    for(i=0;i<best.pairs.length;i++) m+=best.pairs[i].res;
+    var ref2=assign(best.shift+m/best.pairs.length);
+    if(ref2.score>=best.score) best=ref2;
+  }
+  return {best:best,zero:zero,refs:refs,meas:meas};
+}
+
+/* 맞춰진 쌍으로 치우침 모형을 맞춰 본다.
+   상수(영점 어긋남) · cos θ(시료 높이) · tan θ(격자 변형) */
+function fitShift(pairs){
+  var n=pairs.length;
+  if(!n) return null;
+  var sw=0,sd=0,i,w,d,th,cs=0,cd=0,ts=0,td=0;
+  var P=[];
+  for(i=0;i<n;i++){
+    th=pairs[i].ref.x/2*Math.PI/180;
+    d=pairs[i].meas.x-pairs[i].ref.x;
+    w=Math.sqrt(Math.max(pairs[i].ref.h,1)/100);
+    P.push({th:th,d:d,w:w});
+    sw+=w; sd+=w*d;
+    cs+=w*Math.cos(th)*Math.cos(th); cd+=w*d*Math.cos(th);
+    ts+=w*Math.tan(th)*Math.tan(th); td+=w*d*Math.tan(th);
+  }
+  function rms(fn){
+    var e=0;
+    for(var k=0;k<P.length;k++){var r=P[k].d-fn(P[k].th);e+=P[k].w*r*r;}
+    return Math.sqrt(e/sw);
+  }
+  var cv=sd/sw, av=cs>1e-9?cd/cs:0, bv=ts>1e-9?td/ts:0;
+  var out={
+    none:{type:"none",v:0,rms:rms(function(){return 0;}),label:"보정 없음"},
+    "const":{type:"const",v:cv,rms:rms(function(){return cv;}),label:"상수 (영점 어긋남)"},
+    disp:{type:"disp",v:av,rms:rms(function(t){return av*Math.cos(t);}),label:"시료 높이 (∝ cos θ)"},
+    strain:{type:"strain",v:bv,rms:rms(function(t){return bv*Math.tan(t);}),label:"격자 변형 (∝ tan θ)"}
+  };
+  var keys=["const","disp","strain"],best=keys[0];
+  for(i=1;i<keys.length;i++) if(out[keys[i]].rms<out[best].rms-1e-9) best=keys[i];
+  /* 모형이 서로 비슷하면 단순한 상수 쪽을 쓴다 */
+  if(out["const"].rms<=out[best].rms*1.1) best="const";
+  if(n<4) best="const";
+  out.best=best; out.n=n;
+  return out;
+}
+
+function pickTracked(peaks,pct,maxN){
+  var arr=peaks.slice().sort(function(a,b){return b.h-a.h;});
+  var n=Math.ceil(arr.length*pct/100);
+  if(!isFinite(n)||n<1) n=1;
+  if(n>maxN) n=maxN;
+  if(n>arr.length) n=arr.length;
+  return arr.slice(0,n).sort(function(a,b){return a.x-b.x;});
+}
+
+function expById(id){for(var i=0;i<S.exp.length;i++) if(S.exp[i].id===id) return S.exp[i];return null;}
+function refById(id){for(var i=0;i<S.ref.length;i++) if(S.ref[i].id===id) return S.ref[i];return null;}
+
+function runCompare(){
+  var c=S.cmp,f=expById(c.expId)||S.exp[0],r=refById(c.refId)||S.ref[0];
+  if(!f||!r){setMsg("측정 데이터와 레퍼런스가 하나씩은 있어야 합니다.",true);return;}
+  c.expId=f.id; c.refId=r.id;
+  var st=S.style;
+  var meas=detectPeaks(pointsOf(f),st.xmin,st.xmax,c.prom);
+  var pool=refPeaksOf(r);
+  var refs=pickTracked(pool,c.topPct,c.topMax);
+  if(!meas.length) setMsg("측정 데이터에서 피크를 찾지 못했습니다 — 검출 기준을 낮춰 보세요.",true);
+  c.res=matchPeaks(refs,meas,c.tol,c.maxShift);
+  c.res.pool=pool.length;
+  /* 추적하지 않은 약한 줄까지 포함해, 레퍼런스 어디에도 없는 측정 피크를 가린다 */
+  var sh=c.res.best.shift,unk=[],i,j;
+  for(i=0;i<meas.length;i++){
+    var ok=false;
+    for(j=0;j<pool.length;j++) if(Math.abs(pool[j].x+sh-meas[i].x)<=c.tol){ok=true;break;}
+    if(!ok) unk.push(i);
+  }
+  c.res.unknown=unk;
+  c.res.fit=fitShift(c.res.best.pairs);
+  if(c.res.fit) c.model=c.model&&c.res.fit[c.model]?c.model:c.res.fit.best;
+  applyMarks(true);
+}
+
+function cmpResultHtml(){
+  var R=S.cmp.res;
+  if(!R) return '<div class="hint" style="margin-top:10px">아직 비교하지 않았습니다.</div>';
+  var b=R.best,i,map={};
+  for(i=0;i<b.pairs.length;i++) map[b.pairs[i].ref._i]=b.pairs[i];
+  var sh=b.shift,pct=R.refs.length?Math.round(b.count/R.refs.length*100):0;
+  var h='<div class="sum"><b>'+b.count+' / '+R.refs.length+'개 일치 ('+pct+'%)</b> · 허용 오차 '+S.cmp.tol.toFixed(2)+'°'+
+    (R.pool?'<br>레퍼런스 피크 '+R.pool+'개 가운데 센 순서로 '+R.refs.length+'개를 추적했습니다':"")+
+    '<br>전체 치우침 <b>'+(sh>=0?"+":"")+sh.toFixed(3)+'°</b>';
+  if(Math.abs(sh)>=0.01) h+=' — 측정 피크가 레퍼런스보다 '+(sh>0?"큰":"작은")+' 각도 쪽으로 '+Math.abs(sh).toFixed(3)+'° 밀려 있습니다';
+  if(R.zero.count!==b.count) h+='<br>치우침을 무시하고 맞추면 '+R.zero.count+'개';
+  h+='<br>맞춰진 피크의 평균 어긋남 '+b.mae.toFixed(3)+'°'+
+    '<br>측정에서 찾은 피크 '+R.meas.length+'개 가운데 '+(R.meas.length-(R.unknown?R.unknown.length:0))+
+    '개가 이 레퍼런스로 설명됩니다 (추적하지 않은 약한 줄까지 포함)</div>';
+
+  h+='<div class="row" style="margin-top:9px">'+
+     '<button class="ghost" id="btnMark" type="button">▽ 다시 표시</button>'+
+     '<button class="ghost" id="btnUnmark" type="button">표시 모두 지우기</button>'+
+     '<select id="cmpLines" style="border:1px solid var(--line);border-radius:7px;padding:5px 7px;background:var(--surface)">'+
+       '<option value="ref"'+(S.cmp.lines==="ref"?" selected":"")+'>비교선: 레퍼런스 위치</option>'+
+       '<option value="shift"'+(S.cmp.lines==="shift"?" selected":"")+'>비교선: 보정한 위치</option>'+
+       '<option value="off"'+(S.cmp.lines==="off"?" selected":"")+'>비교선 끄기</option>'+
+     '</select></div>'+
+     '<div class="legend">'+
+       '<span><b style="color:#000">▽</b> 레퍼런스 피크 — 측정에서 찾음</span>'+
+       '<span><b style="color:#e01b1b">▽</b> 못 찾음</span>'+
+       '<span><b style="color:#e01b1b">┊</b> 비교선</span>'+
+     '</div>';
+
+  var F=R.fit,f0=expById(S.cmp.expId),cur=f0&&f0.corr?f0.corr:null;
+  if(F){
+    var sel=S.cmp.model||F.best,ks=["const","disp","strain"],q;
+    h+='<div class="subhead">치우침 보정</div>'+
+       '<div class="hint">맞춰진 '+F.n+'쌍으로 세 모형을 맞춰 봤습니다. 남는 어긋남(RMS)이 작을수록 잘 맞는 설명입니다. 보정 없이 두면 '+F.none.rms.toFixed(3)+'° 어긋납니다.</div>'+
+       '<div class="cmpScroll" style="max-height:none"><table class="cmp"><thead><tr><th>모형</th><th>맞춘 어긋남</th><th>남는 RMS</th></tr></thead><tbody>';
+    for(q=0;q<ks.length;q++){
+      var m=F[ks[q]];
+      h+='<tr'+(ks[q]===F.best?'':' class="miss"')+'><td>'+esc(m.label)+(ks[q]===F.best?' ← 추천':'')+'</td>'+
+         '<td>'+esc(corrText(m))+'</td><td>'+m.rms.toFixed(3)+'°</td></tr>';
+    }
+    h+='</tbody></table></div>'+
+       '<div class="row" style="margin-top:9px">'+
+       '<select id="cmpModel" style="border:1px solid var(--line);border-radius:7px;padding:5px 7px;background:var(--surface)">';
+    for(q=0;q<ks.length;q++)
+      h+='<option value="'+ks[q]+'"'+(ks[q]===sel?" selected":"")+'>'+esc(F[ks[q]].label)+'</option>';
+    h+='</select><button class="primary" id="btnApplyCorr" type="button">측정 데이터에 적용</button>'+
+       '<button class="ghost" id="btnClearCorr" type="button">보정 해제</button></div>';
+    if(cur&&cur.type!=="none"&&cur.v)
+      h+='<div class="hint" style="margin-top:6px;color:var(--accent)">지금 적용 중 — '+esc(appliedText(cur))+'. 원본 파일은 그대로입니다.</div>';
+    else
+      h+='<div class="hint" style="margin-top:6px">적용하면 측정 패턴의 2θ가 그만큼 옮겨져 레퍼런스 자리에 맞춰집니다. 원본 파일은 그대로 두고 그릴 때만 옮기므로 언제든 되돌릴 수 있습니다.</div>';
+  }
+
+  h+='<div class="subhead">레퍼런스 피크별 결과</div><div class="cmpScroll"><table class="cmp"><thead><tr>'+
+     '<th>레퍼런스 2θ</th><th>hkl</th><th>I%</th><th>측정 2θ</th><th>Δ</th></tr></thead><tbody>';
+  var sorted=R.refs.slice().sort(function(a,b2){return a.x-b2.x;});
+  for(i=0;i<sorted.length;i++){
+    var rp=sorted[i],pr=map[rp._i];
+    var hkl=rp.hkl?("("+rp.hkl.join(" ")+")"):"–";
+    if(pr){
+      var dv=pr.meas.x-rp.x;
+      h+='<tr><td>'+rp.x.toFixed(3)+'</td><td>'+esc(hkl)+'</td><td>'+Math.round(rp.h)+'</td>'+
+         '<td class="ok">'+pr.meas.x.toFixed(3)+'</td><td>'+(dv>=0?"+":"")+dv.toFixed(3)+'</td></tr>';
+    }else{
+      h+='<tr class="miss"><td>'+rp.x.toFixed(3)+'</td><td>'+esc(hkl)+'</td><td>'+Math.round(rp.h)+'</td><td>없음</td><td>–</td></tr>';
+    }
+  }
+  h+='</tbody></table></div>';
+
+  var extra=[],unk=R.unknown||[];
+  for(i=0;i<unk.length;i++) extra.push(R.meas[unk[i]]);
+  h+='<div class="subhead">레퍼런스 어디에도 없는 측정 피크 '+extra.length+'개</div>';
+  if(extra.length){
+    h+='<div class="cmpScroll" style="max-height:170px"><table class="cmp"><thead><tr><th>측정 2θ</th><th>세기 %</th><th>뚜렷함 %</th></tr></thead><tbody>';
+    for(i=0;i<extra.length;i++)
+      h+='<tr><td>'+extra[i].x.toFixed(3)+'</td><td>'+extra[i].rel.toFixed(1)+'</td><td>'+extra[i].promRel.toFixed(1)+'</td></tr>';
+    h+='</tbody></table></div>';
+  }else h+='<div class="hint">측정 피크가 모두 레퍼런스로 설명됩니다.</div>';
+  return h;
+}
+
+function cardCompare(){
+  var c=S.cmp,i;
+  var eo=[],ro=[];
+  for(i=0;i<S.exp.length;i++) eo.push([S.exp[i].id,S.exp[i].name]);
+  for(i=0;i<S.ref.length;i++) ro.push([S.ref[i].id,S.ref[i].name]);
+  var h='<div class="card" id="cmpCard"><h3>피크 비교 <span class="badge">레퍼런스 \u2194 측정</span></h3>'+
+    '<div class="hint">레퍼런스 피크가 측정 데이터에도 있는지 맞춰 봅니다. 시료 높이 어긋남 등으로 패턴 전체가 밀린 경우를 감안해, 가장 잘 맞는 치우침(shift)을 먼저 찾고 그 상태로 짝을 지어 줍니다.</div>';
+  if(!S.exp.length||!S.ref.length)
+    return h+'<div class="empty">측정 데이터와 레퍼런스를 하나씩 올리면 쓸 수 있습니다.</div></div>';
+  h+='<div class="sgrid" style="margin-top:11px">'+
+    fld("허용 오차 (°)","cmpTol",c.tol,'data-cmp="tol" type="number" step="0.05" min="0.01" class="mono"')+
+    fld("치우침 탐색 (±°)","cmpShift",c.maxShift,'data-cmp="maxShift" type="number" step="0.1" min="0" class="mono"')+
+    fld("피크 검출 기준 (잡음의 몇 배)","cmpProm",c.prom,'data-cmp="prom" type="number" step="1" min="2" class="mono"')+
+    fld("추적할 상위 %","cmpTopPct",c.topPct,'data-cmp="topPct" type="number" step="5" min="1" max="100" class="mono"')+
+    fld("최대 개수","cmpTopMax",c.topMax,'data-cmp="topMax" type="number" step="1" min="1" max="60" class="mono"')+
+    '</div>'+
+    '<div class="hint" style="margin-top:6px">레퍼런스 피크를 센 순서로 줄 세워 상위 '+c.topPct+'%만, 그것이 '+c.topMax+'개를 넘으면 가장 센 '+c.topMax+'개만 추적합니다. 검출 기준이 낮을수록 측정에서 약한 피크까지 잡습니다(기본 10배 = 잡음의 10배 이상 솟은 봉우리). 비교 구간은 지금 그래프의 x 범위를 따릅니다.</div>'+
+    '<div class="row" style="margin-top:10px"><button class="primary" id="btnCompare" type="button">피크 비교하기</button>'+
+      '<span class="hint">고른 둘끼리만 비교합니다</span></div>'+
+    pickBox()+
+    cmpResultHtml();
+  return h+"</div>";
+}
+
+function pickBox(){
+  var c=S.cmp,i,h='<div class="pickBox"><div class="pick"><span class="lab">측정 데이터</span>';
+  var ex=c.expId||(S.exp[0]&&S.exp[0].id),rf=c.refId||(S.ref[0]&&S.ref[0].id);
+  for(i=0;i<S.exp.length;i++){
+    var f=S.exp[i];
+    h+='<button class="chip" type="button" data-pick="exp" data-pid="'+f.id+'" aria-pressed="'+(f.id===ex?"true":"false")+'">'+
+       '<i style="background:'+esc(f.color)+'"></i>'+esc(f.name)+(f.visible?"":" (숨김)")+'</button>';
+  }
+  h+='</div><div class="pick"><span class="lab">레퍼런스</span>';
+  for(i=0;i<S.ref.length;i++){
+    var r=S.ref[i];
+    h+='<button class="chip" type="button" data-pick="ref" data-pid="'+r.id+'" aria-pressed="'+(r.id===rf?"true":"false")+'">'+
+       '<i style="background:'+esc(r.color)+'"></i>'+esc(r.name)+'</button>';
+  }
+  return h+'</div></div>';
+}
+
+function applyCorr(type){
+  var f=expById(S.cmp.expId)||S.exp[0],R=S.cmp.res;
+  if(!f||!R||!R.fit){setMsg("먼저 피크 비교를 한 번 돌려 주세요.",true);return;}
+  if(type==="none"){ f.corr={type:"none",v:0}; setMsg("보정을 해제했습니다."); }
+  else{
+    var m=R.fit[type];
+    if(!m){setMsg("그 모형은 쓸 수 없습니다.",true);return;}
+    f.corr={type:type,v:m.v};
+    setMsg(f.name+" 에 "+corrText(f.corr)+" 를 적용했습니다.");
+  }
+  f._cpts=null; f._csig="";
+  runCompare();
+}
+
+function applyMarks(on){
+  S.anno=S.anno.filter(function(a){return !a.auto;});
+  var R=S.cmp.res;
+  if(!on||!R){render();return;}
+  var r=refById(S.cmp.refId),i;
+  /* ▽ — 추적 중인 레퍼런스 피크의 막대 바로 위 (맞으면 검정, 못 찾으면 빨강) */
+  var hit={};
+  for(i=0;i<R.best.pairs.length;i++) hit[R.best.pairs[i].ref._i]=1;
+  if(r){
+    for(i=0;i<R.refs.length;i++){
+      var rp=R.refs[i],top=rp.h*r.height/100;
+      S.anno.push({id:"a"+(S.uid++),panel:"ref",x:rp.x,y:Math.min(top+16,104),sym:"tri-down",text:"",
+        color:hit[rp._i]?"#000000":"#e01b1b",size:10,auto:true});
+    }
+  }
+  /* ★ — 레퍼런스로 설명되지 않는 측정 피크 (기본 꺼짐) */
+  if(!S.cmp.stars){render();return;}
+  var f=expById(S.cmp.expId),ser=null,all=expSeries();
+  for(i=0;i<all.length;i++) if(f&&all[i].f.id===f.id) ser=all[i];
+  if(ser){
+    var unk=R.unknown||[];
+    for(var u=0;u<unk.length;u++){
+      i=unk[u];
+      var mx2=R.meas[i].x;
+      if(R.meas[i].promRel<0.5) continue;
+      S.anno.push({id:"a"+(S.uid++),panel:"exp",x:mx2,y:localMax(ser.pts,mx2,0.3)+6,
+        sym:"star",text:"",color:"#1540d6",size:11,auto:true});
+    }
+  }
+  render();
+}
+
+/* =====================================================================
+/* UI — 오른쪽 미리보기                                                    */
+/* ===================================================================== */
+function seg(v,label){
+  return '<button type="button" data-view="'+v+'" aria-pressed="'+(S.view===v?"true":"false")+'">'+esc(label)+"</button>";
+}
+function rightPane(){
+  return '<div class="stage">'+
+    '<div class="stageHead">'+
+      '<div class="segs">'+seg("final","최종본")+seg("exp","측정만")+seg("ref","레퍼런스만")+'</div>'+
+      '<div class="readout" id="readout"></div>'+
+    '</div>'+
+    '<div class="canvasWrap"><canvas class="fig" id="fig"></canvas></div>'+
+    '<div class="exportRow">'+
+      '<button class="primary" id="btnPng" type="button">PNG 저장</button>'+
+      '<select id="pngScale" style="border:1px solid var(--line);border-radius:7px;padding:6px 8px;background:var(--surface)">'+
+        '<option value="2">2\u00D7 ('+(S.style.width*2)+"px)</option>"+
+        '<option value="4" selected>4\u00D7 ('+(S.style.width*4)+"px)</option>"+
+        '<option value="6">6\u00D7 ('+(S.style.width*6)+"px)</option></select>"+
+      '<button class="ghost" id="btnSvg" type="button">SVG 저장</button>'+
+      '<button class="ghost" id="btnCopy" type="button">이미지 복사</button>'+
+      '<span class="hint" id="msg"></span>'+
+    "</div><div class='hint' id='dlNote' style='margin-top:6px'></div></div>";
+}
+
+/* ===================================================================== */
+/* 서식 패널                                                              */
+/* ===================================================================== */
+function stylePanel(){
+  var st=S.style;
+  return '<div class="row" style="margin-bottom:12px"><h3 style="font-size:15px">그래프 서식</h3><div class="spacer" style="flex:1"></div>'+
+    '<button class="ghost" id="stDefault" type="button">기본값</button>'+
+    '<button class="primary" id="stClose" type="button">닫기</button></div>'+
+    '<fieldset><legend>축 제목</legend><div class="sgrid">'+
+      '<div class="fld full"><label for="st-xTitle">x축 제목</label><input id="st-xTitle" data-st="xTitle" value="'+esc(st.xTitle)+'"></div>'+
+      '<div class="fld full"><label for="st-yTitle">y축 제목</label><input id="st-yTitle" data-st="yTitle" value="'+esc(st.yTitle)+'"></div>'+
+    "</div></fieldset>"+
+    '<fieldset><legend>글자</legend><div class="sgrid">'+
+      '<div class="fld full"><label for="st-family">글꼴</label><select id="st-family" data-st="family">'+
+        fopt("Arial, Helvetica, sans-serif","Arial",st.family)+fopt("Helvetica, Arial, sans-serif","Helvetica",st.family)+
+        fopt("'Times New Roman', Times, serif","Times New Roman",st.family)+fopt("Calibri, sans-serif","Calibri",st.family)+
+        fopt("'Segoe UI', sans-serif","Segoe UI",st.family)+"</select></div>"+
+      fld("축 제목 크기","st-titleSize",st.titleSize,'data-st="titleSize" type="number" step="1" min="6" class="mono"')+
+      selFld("축 제목 굵기","st-titleWeight",st.titleWeight,[[400,"보통"],[600,"약간 굵게"],[700,"굵게"]])+
+      fld("눈금 숫자 크기","st-tickSize",st.tickSize,'data-st="tickSize" type="number" step="1" min="6" class="mono"')+
+      selFld("눈금 숫자 굵기","st-tickWeight",st.tickWeight,[[400,"보통"],[600,"약간 굵게"],[700,"굵게"]])+
+      fld("그림 안 이름 크기","st-labelSize",st.labelSize,'data-st="labelSize" type="number" step="1" min="6" class="mono"')+
+      selFld("그림 안 이름 굵기","st-labelWeight",st.labelWeight,[[400,"보통"],[600,"약간 굵게"],[700,"굵게"]])+
+    "</div></fieldset>"+
+    '<fieldset><legend>축선과 눈금</legend><div class="sgrid">'+
+      fld("축선 굵기","st-axisLW",st.axisLW,'data-st="axisLW" type="number" step="0.1" min="0.2" class="mono"')+
+      fld("눈금 굵기","st-tickLW",st.tickLW,'data-st="tickLW" type="number" step="0.1" min="0.2" class="mono"')+
+      fld("큰 눈금 길이","st-tickMajor",st.tickMajor,'data-st="tickMajor" type="number" step="1" min="1" class="mono"')+
+      fld("작은 눈금 길이","st-tickMinor",st.tickMinor,'data-st="tickMinor" type="number" step="1" min="1" class="mono"')+
+      selFld("눈금 방향","st-tickDir",st.tickDir,[["in","안쪽"],["out","바깥쪽"],["both","양쪽"]])+
+      selFld("테두리","st-box",st.box?"1":"0",[["1","사각형 전체"],["0","왼쪽·아래만"]])+
+      selFld("위쪽에도 눈금","st-mirrorTop",st.mirrorTop?"1":"0",[["0","없음"],["1","넣기"]])+
+      fld("기본 데이터 선 굵기","st-dataLW",st.dataLW,'data-st="dataLW" type="number" step="0.1" min="0.1" class="mono"')+
+    "</div></fieldset>"+
+    '<fieldset><legend>그림 크기와 여백</legend><div class="sgrid">'+
+      fld("너비","st-width",st.width,'data-st="width" type="number" step="10" min="200" class="mono"')+
+      fld("높이","st-height",st.height,'data-st="height" type="number" step="10" min="200" class="mono"')+
+      fld("왼쪽 여백","st-marginL",st.marginL,'data-st="marginL" type="number" step="2" min="10" class="mono"')+
+      fld("오른쪽 여백","st-marginR",st.marginR,'data-st="marginR" type="number" step="2" min="2" class="mono"')+
+      fld("위 여백","st-marginT",st.marginT,'data-st="marginT" type="number" step="2" min="2" class="mono"')+
+      fld("아래 여백","st-marginB",st.marginB,'data-st="marginB" type="number" step="2" min="10" class="mono"')+
+      fld("y축 제목 거리","st-yTitlePad",st.yTitlePad,'data-st="yTitlePad" type="number" step="2" min="0" class="mono"')+
+      fld("레퍼런스 칸 높이 비율","st-refRatio",st.refRatio,'data-st="refRatio" type="number" step="0.01" min="0.05" max="0.6" class="mono"')+
+      selFld("y축 제목 기준","st-yTitleOn",st.yTitleOn,[["exp","측정 칸 가운데"],["all","전체 가운데"]])+
+    "</div></fieldset>";
+
+}
+function fopt(v,t,cur){return '<option value="'+esc(v)+'"'+(v===cur?" selected":"")+">"+esc(t)+"</option>";}
+
+/* ===================================================================== */
+/* 렌더링 + 이벤트 묶기                                                    */
+/* ===================================================================== */
+function render(){
+  var wide=window.innerWidth>=1360;
+  WIDE=wide;
+  $("colC").style.display=wide?"":"none";
+  $("side").innerHTML=cardExp()+cardRef()+cardAxis();
+  $("stage").innerHTML=rightPane();
+  $(wide?"cmp":"cmpNarrow").innerHTML=cardCompare();
+  $(wide?"cmpNarrow":"cmp").innerHTML="";
+  CV=$("fig");CTX=CV.getContext("2d");
+  renderPreview();
+  bindSide();bindRight();bindStyleInputs();
+  var p=$("stylePanel");
+  if(p&&!p.hidden){p.innerHTML=stylePanel();bindStyle();}
+  syncExport();
+  save();
+}
+function setView(v){S.view=v;render();}
+
+/* ---------- 파일 받기 ---------- */
+function hookDrop(dropId,inputId,handler){
+  var d=$(dropId),inp=$(inputId);
+  if(!d) return;
+  d.onclick=function(){inp.click();};
+  inp.onchange=function(){handler(inp.files);inp.value="";};
+  d.ondragover=function(e){e.preventDefault();d.classList.add("over");};
+  d.ondragleave=function(){d.classList.remove("over");};
+  d.ondrop=function(e){e.preventDefault();d.classList.remove("over");handler(e.dataTransfer.files);};
+}
+
+function addExpFiles(files){
+  var list=Array.prototype.slice.call(files);
+  var jobs=list.map(function(file){
+    return readFileText(file).then(function(txt){
+      var r=parsePattern(file.name,txt);
+      if(!r.pts.length){setMsg(file.name+" — 숫자 데이터를 찾지 못했습니다.",true);return null;}
+      r.pts.sort(function(a,b){return a[0]-b[0];});
+      var ymax=0,x0=r.pts[0][0],x1=r.pts[r.pts.length-1][0];
+      for(var i=0;i<r.pts.length;i++) if(r.pts[i][1]>ymax) ymax=r.pts[i][1];
+      return {
+        id:"e"+(S.uid++),
+        name:file.name.replace(/\.[^.]+$/,""),
+        label:file.name.replace(/\.[^.]+$/,""),
+        color:"",
+        lw:S.style.dataLW, offset:0, scale:1, normalize:true, visible:true, open:false,
+        labelX:S.style.xmax-3, labelY:14,
+        markRef:"", markSym:"tri-down", markColor:"#000000", markSize:5, markDy:9, markMinI:15, markWin:0.35,
+        points:r.pts, x0:x0, x1:x1, ymax:ymax, lambda:r.meta.lambda||null
+      };
+    });
+  });
+  Promise.all(jobs).then(function(res){
+    var added=0;
+    for(var i=0;i<res.length;i++) if(res[i]){res[i].color=PALETTE[S.exp.length%PALETTE.length];S.exp.push(res[i]);added++;}
+    if(added){
+      /* 처음 올린 파일이면 x 범위를 데이터에 맞춰준다 */
+      if(S.exp.length===added){
+        var lo=Infinity,hi=-Infinity;
+        S.exp.forEach(function(f){lo=Math.min(lo,f.x0);hi=Math.max(hi,f.x1);});
+        S.style.xmin=Math.floor(lo/5)*5;S.style.xmax=Math.ceil(hi/5)*5;
+      }
+      S.exp.forEach(function(f){if(!isFinite(f.labelX)) f.labelX=S.style.xmax-3;});
+      autoStack(num(S.stackGap,60),true);
+      setMsg(added+"개 파일을 읽었습니다.");
+    }
+    render();
+  });
+}
+
+function addRefFiles(files){
+  var list=Array.prototype.slice.call(files);
+  var jobs=list.map(function(file){
+    return readFileText(file).then(function(txt){
+      var rows=parseRefRows(txt);
+      if(!rows.length){setMsg(file.name+" — 숫자 줄을 찾지 못했습니다.",true);return null;}
+      var g=guessRefCols(rows);
+      var o={
+        id:"r"+(S.uid++),
+        name:file.name.replace(/\.[^.]+$/,""),
+        label:file.name.replace(/\.[^.]+$/,""),
+        color:"#000000",
+        lw:1.2, height:85, visible:true, open:false, minI:1,
+        cx:g.cx, ci:g.ci, mode:"2theta", lambda:1.540593,
+        labelX:S.style.xmax-2, labelY:95,
+        rows:rows, peaks:[]
+      };
+      o.peaks=buildRefPeaks(rows,o.cx,o.ci,o.mode,o.lambda);
+      return o;
+    });
+  });
+  Promise.all(jobs).then(function(res){
+    var added=0;
+    for(var i=0;i<res.length;i++) if(res[i]){
+      if(S.ref.length) res[i].color=PALETTE[(S.ref.length+1)%PALETTE.length];
+      S.ref.push(res[i]);added++;}
+    if(added) setMsg(added+"개 레퍼런스를 읽었습니다.");
+    render();
+  });
+}
+
+function autoStack(gap,onlyIfFlat){
+  var vis=S.exp.filter(function(f){return f.visible;});
+  if(onlyIfFlat){
+    var allZero=vis.every(function(f){return f.offset===0;});
+    if(!allZero||vis.length<2) return;
+  }
+  vis.forEach(function(f,i){
+    f.offset=i*gap;
+    f.labelY=f.offset+14;
+  });
+}
+
+/* ---------- 왼쪽 패널 이벤트 ---------- */
+function findExp(id){for(var i=0;i<S.exp.length;i++) if(S.exp[i].id===id) return i;return -1;}
+function findRef(id){for(var i=0;i<S.ref.length;i++) if(S.ref[i].id===id) return i;return -1;}
+
+function bindSide(){
+  hookDrop("dropExp","fileExp",addExpFiles);
+  hookDrop("dropRef","fileRef",addRefFiles);
+
+  var ov=$("btnOverlay"); if(ov) ov.onclick=function(){S.overlayOpen=!S.overlayOpen;render();};
+  var oc=$("ovClose"); if(oc) oc.onclick=function(){S.overlayOpen=false;render();};
+  var oa=$("ovAll"); if(oa) oa.onclick=function(){S.exp.forEach(function(f){f.visible=true;});render();};
+  var on=$("ovNone"); if(on) on.onclick=function(){S.exp.forEach(function(f){f.visible=false;});render();};
+  Array.prototype.forEach.call(document.querySelectorAll("[data-ov]"),function(cb){
+    cb.onchange=function(){var i=findExp(cb.getAttribute("data-ov"));if(i>=0) S.exp[i].visible=cb.checked;render();};
+  });
+  var nb=$("ax-norm");
+  if(nb) nb.onchange=function(){
+    if(nb.value==="mix") return;
+    var on=(nb.value==="1"),mx=0;
+    S.exp.forEach(function(f){f.normalize=on;if(f.ymax>mx) mx=f.ymax;});
+    var gap=on?60:Math.round(mx*0.6/100)*100;
+    S.stackGap=gap;
+    S.style.yMin=null;S.style.yMax=null;
+    autoStack(gap,false);
+    render();
+  };
+  var as=$("btnAutoStack");
+  if(as) as.onclick=function(){S.stackGap=num($("stackGap").value,60);autoStack(S.stackGap,false);render();};
+
+  /* 측정 파일 항목 */
+  Array.prototype.forEach.call(document.querySelectorAll(".fitem[data-id]"),function(el){
+    var id=el.getAttribute("data-id"),i=findExp(id);
+    if(i<0) return;
+    var f=S.exp[i];
+    el.addEventListener("click",function(e){
+      var b=e.target.closest("[data-act]"); if(!b||b.tagName!=="BUTTON") return;
+      var a=b.getAttribute("data-act");
+      if(a==="del"){if(S.cmp.expId===id){S.cmp.expId="";S.cmp.res=null;}S.exp.splice(i,1);render();}
+      else if(a==="up"&&i>0){S.exp.splice(i-1,0,S.exp.splice(i,1)[0]);render();}
+      else if(a==="down"&&i<S.exp.length-1){S.exp.splice(i+1,0,S.exp.splice(i,1)[0]);render();}
+      else if(a==="more"){f.open=!f.open;render();}
+      else if(a==="color"){openPalette(b,f.color,function(c){f.color=c;render();});}
+      else if(a==="markColorPick"){openPalette(b,f.markColor,function(c){f.markColor=c;render();});}
+      else if(a==="clearCorr"){f.corr={type:"none",v:0};f._cpts=null;f._csig="";render();}
+    });
+    el.addEventListener("input",function(e){
+      var t=e.target,a=t.getAttribute("data-act"); if(!a) return;
+      if(a==="name"){f.name=t.value;save();return;}
+      if(a==="label"){f.label=t.value;renderPreview();save();return;}
+      if(a==="markColor"){f.markColor=t.value;renderPreview();save();return;}
+      var v=num(t.value,null); if(v===null) return;
+      f[a]=v; renderPreview(); save();
+    });
+    el.addEventListener("change",function(e){
+      var t=e.target;
+      if(t.type==="checkbox"&&t.getAttribute("data-act")==="vis"){f.visible=t.checked;render();return;}
+      if(t.id==="n-"+id){f.normalize=t.value==="1";renderPreview();save();}
+      if(t.id==="mr-"+id){f.markRef=t.value;renderPreview();save();}
+      if(t.id==="ms-"+id){f.markSym=t.value;renderPreview();save();}
+    });
+  });
+
+  /* 레퍼런스 항목 */
+  Array.prototype.forEach.call(document.querySelectorAll(".fitem[data-rid]"),function(el){
+    var id=el.getAttribute("data-rid"),i=findRef(id);
+    if(i<0) return;
+    var r=S.ref[i];
+    function rebuild(){r.peaks=buildRefPeaks(r.rows,r.cx,r.ci,r.mode,r.lambda);}
+    el.addEventListener("click",function(e){
+      var b=e.target.closest("[data-act]"); if(!b||b.tagName!=="BUTTON") return;
+      var a=b.getAttribute("data-act");
+      if(a==="del"){if(S.cmp.refId===id){S.cmp.refId="";S.cmp.res=null;}S.ref.splice(i,1);render();}
+      else if(a==="up"&&i>0){S.ref.splice(i-1,0,S.ref.splice(i,1)[0]);render();}
+      else if(a==="down"&&i<S.ref.length-1){S.ref.splice(i+1,0,S.ref.splice(i,1)[0]);render();}
+      else if(a==="more"){r.open=!r.open;render();}
+      else if(a==="color"){openPalette(b,r.color,function(c){r.color=c;render();});}
+    });
+    el.addEventListener("input",function(e){
+      var t=e.target,a=t.getAttribute("data-act"); if(!a) return;
+      if(a==="name"){r.name=t.value;save();return;}
+      if(a==="label"){r.label=t.value;renderPreview();save();return;}
+      var v=num(t.value,null); if(v===null) return;
+      r[a]=v;
+      if(a==="lambda") rebuild();
+      renderPreview();save();
+    });
+    el.addEventListener("change",function(e){
+      var t=e.target;
+      if(t.type==="checkbox"&&t.getAttribute("data-act")==="vis"){r.visible=t.checked;render();return;}
+      if(t.id==="rx-"+id){r.cx=parseInt(t.value,10);rebuild();render();}
+      if(t.id==="ri-"+id){r.ci=parseInt(t.value,10);rebuild();render();}
+      if(t.id==="rm-"+id){r.mode=t.value;rebuild();render();}
+    });
+  });
+
+  /* 피크 비교 */
+  var cl=$("cmpLines"); if(cl) cl.onchange=function(){S.cmp.lines=cl.value;renderPreview();save();};
+  Array.prototype.forEach.call(document.querySelectorAll("[data-cmp]"),function(el){
+    el.oninput=function(){
+      var v=parseFloat(el.value); if(!isFinite(v)) return;
+      S.cmp[el.getAttribute("data-cmp")]=v; save();
+    };
+  });
+  var bc=$("btnCompare"); if(bc) bc.onclick=runCompare;
+  var cm=$("cmpModel"); if(cm) cm.onchange=function(){S.cmp.model=cm.value;save();};
+  var ba2=$("btnApplyCorr"); if(ba2) ba2.onclick=function(){
+    var sel=$("cmpModel"); applyCorr(sel?sel.value:(S.cmp.model||"const"));
+  };
+  var bcc=$("btnClearCorr"); if(bcc) bcc.onclick=function(){applyCorr("none");};
+  var bm=$("btnMark"); if(bm) bm.onclick=function(){
+    if(S.cmp.lines==="off") S.cmp.lines="ref";
+    applyMarks(true);
+  };
+  var bu=$("btnUnmark"); if(bu) bu.onclick=function(){S.cmp.lines="off";applyMarks(false);};
+  Array.prototype.forEach.call(document.querySelectorAll("[data-pick]"),function(b){
+    b.onclick=function(){
+      var id=b.getAttribute("data-pid");
+      if(b.getAttribute("data-pick")==="exp") S.cmp.expId=id; else S.cmp.refId=id;
+      if(S.cmp.res) runCompare(); else render();
+    };
+  });
+}
+
+function hslToHex(h,sv,lv){
+  var s=sv/100,l=lv/100;
+  var c=(1-Math.abs(2*l-1))*s,x=c*(1-Math.abs((h/60)%2-1)),m=l-c/2,r=0,g=0,b=0;
+  if(h<60){r=c;g=x;} else if(h<120){r=x;g=c;} else if(h<180){g=c;b=x;}
+  else if(h<240){g=x;b=c;} else if(h<300){r=x;b=c;} else {r=c;b=x;}
+  function q(v){var n=Math.round((v+m)*255);n=Math.max(0,Math.min(255,n));var t=n.toString(16);return t.length<2?"0"+t:t;}
+  return "#"+q(r)+q(g)+q(b);
+}
+function hexToHsl(hex){
+  var m=/^#?([0-9a-f]{6})$/i.exec(String(hex||"").trim());
+  if(!m) return [210,60,30];
+  var n=parseInt(m[1],16),r=((n>>16)&255)/255,g=((n>>8)&255)/255,b=(n&255)/255;
+  var mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx-mn,h=0,l=(mx+mn)/2;
+  var s=d===0?0:d/(1-Math.abs(2*l-1));
+  if(d!==0){
+    if(mx===r) h=60*(((g-b)/d)%6);
+    else if(mx===g) h=60*((b-r)/d+2);
+    else h=60*((r-g)/d+4);
+  }
+  if(h<0) h+=360;
+  return [Math.round(h),Math.round(s*100),Math.round(l*100)];
+}
+
+function openPalette(btn,cur,cb){
+  closePalette();
+  var box=document.createElement("div"),h="",i;
+  box.className="palette";
+  for(i=0;i<SWATCHES.length;i++)
+    h+='<button type="button" data-c="'+SWATCHES[i]+'" style="background:'+SWATCHES[i]+'"'+
+       (String(SWATCHES[i]).toLowerCase()===String(cur).toLowerCase()?' class="on"':'')+'></button>';
+  box.innerHTML=h+'<button type="button" class="more" data-more="1">직접 고르기…</button>'+
+    '<div class="custom" hidden>'+
+      '<label>색상 <span id="pkHval"></span></label><input type="range" class="hue" id="pkH" min="0" max="360">'+
+      '<label>진하기 <span id="pkSval"></span></label><input type="range" id="pkS" min="0" max="100">'+
+      '<label>밝기 <span id="pkLval"></span></label><input type="range" id="pkL" min="0" max="100">'+
+      '<div class="prow"><span class="prev" id="pkPrev"></span>'+
+      '<input class="hex" id="pkHex" maxlength="7" spellcheck="false"><button type="button" class="ok" id="pkOk">적용</button></div>'+
+    '</div>';
+  document.body.appendChild(box);
+  (function(){
+    var hs=hexToHsl(cur),H=box.querySelector("#pkH"),Sl=box.querySelector("#pkS"),L=box.querySelector("#pkL"),
+        hex=box.querySelector("#pkHex"),prev=box.querySelector("#pkPrev");
+    H.value=hs[0];Sl.value=hs[1];L.value=hs[2];
+    function bands(){
+      var h=+H.value,sv=+Sl.value,lv=+L.value;
+      Sl.style.background="linear-gradient(to right,"+hslToHex(h,0,lv)+","+hslToHex(h,100,lv)+")";
+      L.style.background="linear-gradient(to right,#000000,"+hslToHex(h,sv,50)+",#ffffff)";
+    }
+    function show(c){
+      prev.style.background=c; hex.value=c.toUpperCase();
+      box.querySelector("#pkHval").textContent=H.value+"°";
+      box.querySelector("#pkSval").textContent=Sl.value+"%";
+      box.querySelector("#pkLval").textContent=L.value+"%";
+      bands();
+      box._c=c;
+    }
+    function fromSliders(){ show(hslToHex(+H.value,+Sl.value,+L.value)); }
+    H.oninput=function(){
+      /* 검정·회색에서 시작하면 색상만 움직여서는 색이 드러나지 않는다.
+         색상 바를 건드리는 순간 진하기·밝기를 보이는 값으로 올려 준다. */
+      if(+Sl.value<20) Sl.value=75;
+      if(+L.value<15||+L.value>88) L.value=45;
+      fromSliders();
+    };
+    Sl.oninput=L.oninput=fromSliders;
+    hex.oninput=function(){
+      var v=hex.value.trim();
+      if(!/^#?[0-9a-fA-F]{6}$/.test(v)) return;
+      if(v.charAt(0)!=="#") v="#"+v;
+      var z=hexToHsl(v);H.value=z[0];Sl.value=z[1];L.value=z[2];
+      prev.style.background=v;box._c=v;
+      box.querySelector("#pkHval").textContent=z[0]+"°";
+      box.querySelector("#pkSval").textContent=z[1]+"%";
+      box.querySelector("#pkLval").textContent=z[2]+"%";
+      bands();
+    };
+    fromSliders();
+  })();
+  var r=btn.getBoundingClientRect();
+  box.style.left=Math.max(8,Math.min(window.innerWidth-box.offsetWidth-10,r.left))+"px";
+  box.style.top=(r.bottom+window.scrollY+6)+"px";
+  box.onclick=function(e){
+    var b=e.target.closest("button"); if(!b) return;
+    if(b.getAttribute("data-more")){
+      var cu=box.querySelector(".custom");
+      cu.hidden=!cu.hidden;
+      b.textContent=cu.hidden?"직접 고르기…":"색 목록만 보기";
+      return;
+    }
+    if(b.id==="pkOk"){ var v=box._c; closePalette(); cb(v); return; }
+    var c=b.getAttribute("data-c");
+    if(!c) return;
+    closePalette(); cb(c);
+  };
+  closePalette._el=box;
+  closePalette._out=function(e){ if(!box.contains(e.target)) closePalette(); };
+  box.onmousedown=function(e){ if(e.target.tagName!=="INPUT") e.preventDefault(); };
+  setTimeout(function(){document.addEventListener("mousedown",closePalette._out);},0);
+}
+function closePalette(){
+  if(closePalette._el){
+    closePalette._el.remove();
+    document.removeEventListener("mousedown",closePalette._out);
+    closePalette._el=null;
+  }
+}
+
+function pickColor(cur,cb){
+  var inp=document.createElement("input");
+  inp.type="color";inp.value=/^#[0-9a-f]{6}$/i.test(cur)?cur:"#000000";
+  inp.style.position="fixed";inp.style.left="-9999px";
+  document.body.appendChild(inp);
+  inp.addEventListener("input",function(){cb(inp.value);});
+  inp.addEventListener("change",function(){cb(inp.value);setTimeout(function(){inp.remove();},100);});
+  inp.click();
+}
+
+/* ---------- 오른쪽 이벤트 ---------- */
+function canvasToData(e){
+  var st=S.style,rect=CV.getBoundingClientRect();
+  var fx=(e.clientX-rect.left)/rect.width*st.width;
+  var fy=(e.clientY-rect.top)/rect.height*st.height;
+  var panels=layout(S.view);
+  if(!panels) return null;
+  for(var i=0;i<panels.length;i++){
+    var p=panels[i];
+    if(fx>=p.x-2&&fx<=p.x+p.w+2&&fy>=p.y-2&&fy<=p.y+p.h+2){
+      var x=st.xmin+(fx-p.x)/p.w*(st.xmax-st.xmin),y;
+      if(p.key==="exp"){var yr=expYRange(expSeries());y=yr[0]+(p.y+p.h-fy)/p.h*(yr[1]-yr[0]);}
+      else y=(p.y+p.h-fy)/p.h*110;
+      return {panel:p.key,x:x,y:y};
+    }
+  }
+  return null;
+}
+function bindRight(){
+  Array.prototype.forEach.call(document.querySelectorAll("[data-view]"),function(b){
+    b.onclick=function(){setView(b.getAttribute("data-view"));};
+  });
+  CV.onmousemove=function(e){
+    var d=canvasToData(e),el=$("readout");
+    if(!el) return;
+    el.textContent=d?("2θ "+d.x.toFixed(2)+"°  ·  높이 "+d.y.toFixed(1)):"";
+  };
+  CV.onmouseleave=function(){var el=$("readout");if(el) el.textContent="";};
+  $("btnPng").onclick=function(){
+    var sc=parseFloat($("pngScale").value)||4;
+    var c=exportCanvas(sc);
+    c.toBlob(function(b){
+      if(!b){setMsg("이미지를 만들지 못했습니다.",true);return;}
+      blobToBytes(b).then(function(bytes){doDownload(figName()+".png",bytes);});
+    },"image/png");
+  };
+  $("btnSvg").onclick=function(){doDownload(figName()+".svg",exportSvg());};
+  $("btnCopy").onclick=function(){
+    var c=exportCanvas(3);
+    c.toBlob(function(b){
+      if(!b||!navigator.clipboard||!window.ClipboardItem){setMsg("이 브라우저에서는 복사가 안 됩니다 — 그림을 오른쪽 클릭해 저장하세요.",true);return;}
+      navigator.clipboard.write([new ClipboardItem({"image/png":b})]).then(
+        function(){setMsg("이미지를 클립보드에 복사했습니다.");},
+        function(){setMsg("복사가 막혔습니다 — 그림을 오른쪽 클릭해 저장하세요.",true);});
+    },"image/png");
+  };
+}
+function figName(){
+  var base=S.view==="ref"?"XRD_reference":S.view==="exp"?"XRD_pattern":"XRD_final";
+  var f=S.exp.filter(function(x){return x.visible;})[0];
+  if(S.view!=="ref"&&f) base=f.name.replace(/[^\w.\- ]+/g,"_");
+  return base;
+}
+
+/* ---------- 서식 패널 ---------- */
+function mirrorStyleInputs(key,src){
+  Array.prototype.forEach.call(document.querySelectorAll('[data-st="'+key+'"]'),function(el){
+    if(el!==src&&el.value!==src.value) el.value=src.value;
+  });
+}
+function bindStyleInputs(){
+  Array.prototype.forEach.call(document.querySelectorAll("[data-st]"),function(el){
+    var key=el.getAttribute("data-st");
+    var ev=(el.tagName==="SELECT")?"onchange":"oninput";
+    el[ev]=function(){
+      var v=el.value;
+      if(key==="xTitle"||key==="yTitle"||key==="family"||key==="tickDir"||key==="yTitleOn") S.style[key]=v;
+      else if(key==="yMin"||key==="yMax"){S.style[key]=(v===""?null:parseFloat(v));if(v!==""&&!isFinite(S.style[key])) return;}
+      else if(key==="box"||key==="mirrorTop") S.style[key]=(v==="1");
+      else{var n=parseFloat(v);if(!isFinite(n)) return;S.style[key]=n;}
+      mirrorStyleInputs(key,el);
+      renderPreview();save();
+    };
+  });
+}
+function bindStyle(){
+  $("stClose").onclick=function(){$("stylePanel").hidden=true;};
+  $("stDefault").onclick=function(){
+    var keepX={xmin:S.style.xmin,xmax:S.style.xmax};
+    S.style=clone(DEFAULT_STYLE);S.style.xmin=keepX.xmin;S.style.xmax=keepX.xmax;
+    render();
+  };
+  bindStyleInputs();
+}
+
+/* ===================================================================== */
+/* 시작                                                                   */
+/* ===================================================================== */
+(function init(){
+  var sp=document.createElement("div");
+  sp.id="stylePanel";sp.hidden=true;
+  document.body.appendChild(sp);
+
+  load();
+  $("btnGoCmp").onclick=function(){
+    var c=$("cmpCard"); if(!c) return;
+    c.scrollIntoView({block:"center",behavior:"smooth"});
+    c.classList.remove("flash"); void c.offsetWidth; c.classList.add("flash");
+  };
+  $("btnStyle").onclick=function(){
+    var p=$("stylePanel");
+    p.hidden=!p.hidden;
+    if(!p.hidden){p.innerHTML=stylePanel();bindStyle();}
+  };
+  $("btnReset").onclick=function(){
+    if(!S.exp.length&&!S.ref.length&&!S.anno.length){setMsg("지울 것이 없습니다.");return;}
+    S.exp=[];S.ref=[];S.anno=[];S.overlayOpen=false;S.cmp.res=null;S.cmp.expId="";S.cmp.refId="";
+    try{localStorage.removeItem(SKEY);}catch(e){}
+    render();
+  };
+  window.addEventListener("resize",function(){
+    clearTimeout(window._rz);
+    window._rz=setTimeout(function(){
+      if((window.innerWidth>=1360)!==WIDE) render(); else renderPreview();
+    },180);
+  });
+  document.addEventListener("keydown",function(e){
+    if(e.key==="Escape"){var p=$("stylePanel");if(p&&!p.hidden) p.hidden=true;}
+  });
+  render();
+})();
+</script>
+<script>
+/* 홈 화면 설치와 오프라인 실행 */
+if("serviceWorker" in navigator)
+  window.addEventListener("load",function(){navigator.serviceWorker.register("/sw.js").catch(function(){});});
+</script>
+</body>
+</html>
