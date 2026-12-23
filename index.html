@@ -2438,9 +2438,70 @@ function bindStyle(){
 })();
 </script>
 <script>
+/* ===================================================================== */
+/* Claude 브리지에 넘겨줄 현재 데이터                                   */
+/* ===================================================================== */
+window.__YSLAB={
+  id:"xrd",
+  app:"YS LAB XRD DATA PLOTTER",
+  examples:["측정 패턴의 주요 피크 2θ를 표로 정리해줘","레퍼런스와 안 맞는 피크가 있나?","불순물 상으로 의심되는 피크 찾아줘"],
+  context:function(){
+    var st=S.style;
+    function peaksOf(pts){
+      if(!pts||pts.length<9)return [];
+      var i,j,mx=-Infinity,mn=Infinity;
+      for(i=0;i<pts.length;i++){if(pts[i][1]>mx)mx=pts[i][1];if(pts[i][1]<mn)mn=pts[i][1];}
+      var thr=mn+(mx-mn)*0.08,w=3,out=[];
+      for(i=w;i<pts.length-w;i++){
+        var v=pts[i][1];
+        if(v<thr)continue;
+        var top=true;
+        for(j=i-w;j<=i+w;j++)if(pts[j][1]>v){top=false;break;}
+        if(top){out.push({two_theta:+pts[i][0].toFixed(3),I:Math.round(v)});i+=w;}
+      }
+      out.sort(function(a,b){return b.I-a.I;});
+      out=out.slice(0,15);
+      out.sort(function(a,b){return a.two_theta-b.two_theta;});
+      return out;
+    }
+    var ser=[];
+    try{ser=expSeries()||[];}catch(e){}
+    var exp=ser.map(function(s){
+      var f=s.f||{},pts=s.pts||[],lo=Infinity,hi=-Infinity;
+      for(var i=0;i<pts.length;i++){if(pts[i][0]<lo)lo=pts[i][0];if(pts[i][0]>hi)hi=pts[i][0];}
+      return {이름:f.label||f.name||"",색:f.color||"",offset:f.offset,점개수:pts.length,
+        two_theta_범위:pts.length?[+lo.toFixed(2),+hi.toFixed(2)]:null,
+        주요피크:peaksOf(pts)};
+    });
+    var refs=[];
+    try{
+      refs=(visRefs()||[]).map(function(r){
+        var pk=[];
+        try{pk=refPeaksOf(r)||[];}catch(e){}
+        return {이름:r.label||"",색:r.color||"",
+          피크:pk.slice(0,40).map(function(p){return {two_theta:+p.x.toFixed(3),상대강도:Math.round(p.h)};})};
+      });
+    }catch(e){}
+    var cmp=null;
+    if(S.cmp&&S.cmp.res){
+      var R=S.cmp.res;
+      cmp={전체_shift:(R.best&&R.best.shift!=null)?R.best.shift:null,
+           레퍼런스_피크수:(R.refs||[]).length};
+      try{var js=JSON.stringify(R);if(js.length<20000)cmp.상세=JSON.parse(js);}catch(e){}
+    }
+    var anno=(S.anno||[]).map(function(a){
+      return {패널:a.panel,two_theta:a.x,글:a.text||"",기호:a.sym||""};});
+    var view=(S.view==="final")?"최종본":(S.view==="ref")?"레퍼런스":"측정 데이터";
+    var sum="측정 "+exp.length+"개 · 레퍼런스 "+refs.length+"개 · 2θ "+st.xmin+"~"+st.xmax+"° · "+view+" 화면";
+    return {summary:sum,data:{화면:view,two_theta_축:[st.xmin,st.xmax],
+      측정:exp,레퍼런스:refs,비교:cmp,주석:anno}};
+  }
+};
+
 /* 홈 화면 설치와 오프라인 실행 */
 if("serviceWorker" in navigator)
   window.addEventListener("load",function(){navigator.serviceWorker.register("/sw.js").catch(function(){});});
 </script>
+<script src="/claude-bridge.js" defer></script>
 </body>
 </html>

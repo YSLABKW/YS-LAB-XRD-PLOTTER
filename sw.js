@@ -1,6 +1,6 @@
 /* 앱 껍데기를 캐시해 두고, 새 판이 올라오면 네트워크 쪽을 먼저 쓴다 */
-var CACHE="xrd-plotter-v1";
-var SHELL=["/","/index.html","/manifest.webmanifest","/icon-192.png","/icon-512.png","/icon-180.png"];
+var CACHE="xrd-plotter-v2";
+var SHELL=["/","/index.html","/manifest.webmanifest","/icon-192.png","/icon-512.png","/icon-180.png","/claude-bridge.js"];
 self.addEventListener("install",function(e){
   e.waitUntil(caches.open(CACHE).then(function(c){return c.addAll(SHELL);}).then(function(){return self.skipWaiting();}));
 });
