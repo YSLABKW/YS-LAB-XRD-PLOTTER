@@ -2447,22 +2447,20 @@ window.__YSLAB={
   examples:["측정 패턴의 주요 피크 2θ를 표로 정리해줘","레퍼런스와 안 맞는 피크가 있나?","불순물 상으로 의심되는 피크 찾아줘"],
   context:function(){
     var st=S.style;
-    function peaksOf(pts){
-      if(!pts||pts.length<9)return [];
-      var i,j,mx=-Infinity,mn=Infinity;
-      for(i=0;i<pts.length;i++){if(pts[i][1]>mx)mx=pts[i][1];if(pts[i][1]<mn)mn=pts[i][1];}
-      var thr=mn+(mx-mn)*0.08,w=3,out=[];
-      for(i=w;i<pts.length-w;i++){
-        var v=pts[i][1];
-        if(v<thr)continue;
-        var top=true;
-        for(j=i-w;j<=i+w;j++)if(pts[j][1]>v){top=false;break;}
-        if(top){out.push({two_theta:+pts[i][0].toFixed(3),I:Math.round(v)});i+=w;}
-      }
-      out.sort(function(a,b){return b.I-a.I;});
-      out=out.slice(0,15);
-      out.sort(function(a,b){return a.two_theta-b.two_theta;});
-      return out;
+    /* 앱 자신의 피크 검출기를 쓴다 — 잡음 대비 기준(S.cmp.prom)과 돌출도까지 그대로 */
+    function peaksOf(sObj){
+      var pts=sObj.pts||[];
+      try{ if(typeof pointsOf==="function") pts=pointsOf(sObj.f)||pts; }catch(e){}
+      if(typeof detectPeaks!=="function"||!pts.length) return [];
+      try{
+        var snr=(S.cmp&&S.cmp.prom)||10;
+        var ps=detectPeaks(pts,st.xmin,st.xmax,snr)||[];
+        var out=ps.slice(0,20).map(function(p){
+          return {two_theta:+p.x.toFixed(3),상대강도_pct:+p.rel.toFixed(1),돌출도_pct:+p.promRel.toFixed(1)};
+        });
+        out.sort(function(a,b){return a.two_theta-b.two_theta;});
+        return out;
+      }catch(e){ return []; }
     }
     var ser=[];
     try{ser=expSeries()||[];}catch(e){}
@@ -2471,7 +2469,7 @@ window.__YSLAB={
       for(var i=0;i<pts.length;i++){if(pts[i][0]<lo)lo=pts[i][0];if(pts[i][0]>hi)hi=pts[i][0];}
       return {이름:f.label||f.name||"",색:f.color||"",offset:f.offset,점개수:pts.length,
         two_theta_범위:pts.length?[+lo.toFixed(2),+hi.toFixed(2)]:null,
-        주요피크:peaksOf(pts)};
+        주요피크:peaksOf(s)};
     });
     var refs=[];
     try{
